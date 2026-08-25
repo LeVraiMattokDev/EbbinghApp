@@ -5,6 +5,8 @@ import AllFichesView from './components/AllFichesView'
 import CreateFicheView from './components/CreateFicheView'
 import FicheDetailView from './components/FicheDetailView'
 import ReviewView from './components/ReviewView'
+import NotesView from './components/NotesView'
+import PlanningView from './components/PlanningView'
 
 type Vue =
   | { type: 'aujourdhui' }
@@ -12,6 +14,8 @@ type Vue =
   | { type: 'creer' }
   | { type: 'fiche'; ficheId: number }
   | { type: 'revision'; ficheId: number }
+  | { type: 'notes' }
+  | { type: 'planning' }
 
 export default function App(): JSX.Element {
   const [vue, setVue] = useState<Vue>({ type: 'aujourdhui' })
@@ -69,6 +73,14 @@ export default function App(): JSX.Element {
               setVue({ type: 'aujourdhui' })
             }}
           />
+        )}
+
+        {vue.type === 'notes' && (
+          <NotesView refreshKey={refreshKey} onOuvrirFiche={(ficheId) => setVue({ type: 'fiche', ficheId })} />
+        )}
+
+        {vue.type === 'planning' && (
+          <PlanningView refreshKey={refreshKey} onOuvrirFiche={(ficheId) => setVue({ type: 'fiche', ficheId })} />
         )}
       </main>
     </div>

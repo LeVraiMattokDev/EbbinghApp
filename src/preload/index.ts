@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { IPC, type EbbinghApi } from '@lib/ipcContract'
 import type { Difficulte } from '@lib/spacedRepetition'
-import type { NouvelleFiche } from '@lib/db'
+import type { NouvelEvenement, NouvelleFiche, NouvelleNote } from '@lib/db'
 
 /**
  * Pont IPC exposé au renderer sous `window.api`. contextIsolation est activé et
@@ -21,6 +21,8 @@ const api: EbbinghApi = {
     list: (ficheId: number) => ipcRenderer.invoke(IPC.flashcardsList, ficheId),
     create: (ficheId: number, question: string, reponse: string) =>
       ipcRenderer.invoke(IPC.flashcardsCreate, ficheId, question, reponse),
+    createMany: (ficheId: number, cartes: { question: string; reponse: string }[]) =>
+      ipcRenderer.invoke(IPC.flashcardsCreateMany, ficheId, cartes),
     update: (id: number, question: string, reponse: string) =>
       ipcRenderer.invoke(IPC.flashcardsUpdate, id, question, reponse),
     delete: (id: number) => ipcRenderer.invoke(IPC.flashcardsDelete, id)
@@ -28,6 +30,30 @@ const api: EbbinghApi = {
   revisions: {
     record: (ficheId: number, difficulte: Difficulte) => ipcRenderer.invoke(IPC.revisionsRecord, ficheId, difficulte),
     history: (ficheId: number) => ipcRenderer.invoke(IPC.revisionsHistory, ficheId)
+  },
+  attachments: {
+    choisirEtAjouter: (ficheId: number) => ipcRenderer.invoke(IPC.attachmentsChoisirEtAjouter, ficheId),
+    list: (ficheId: number) => ipcRenderer.invoke(IPC.attachmentsList, ficheId),
+    ouvrir: (id: number) => ipcRenderer.invoke(IPC.attachmentsOuvrir, id),
+    delete: (id: number) => ipcRenderer.invoke(IPC.attachmentsDelete, id)
+  },
+  notes: {
+    list: () => ipcRenderer.invoke(IPC.notesList),
+    listFiche: (ficheId: number) => ipcRenderer.invoke(IPC.notesListFiche, ficheId),
+    get: (id: number) => ipcRenderer.invoke(IPC.notesGet, id),
+    create: (input: NouvelleNote) => ipcRenderer.invoke(IPC.notesCreate, input),
+    update: (id: number, input: Partial<Pick<NouvelleNote, 'titre' | 'contenu' | 'fiche_id'>>) =>
+      ipcRenderer.invoke(IPC.notesUpdate, id, input),
+    delete: (id: number) => ipcRenderer.invoke(IPC.notesDelete, id)
+  },
+  evenements: {
+    list: (depuisISO?: string, jusquaISO?: string) => ipcRenderer.invoke(IPC.evenementsList, depuisISO, jusquaISO),
+    create: (input: NouvelEvenement) => ipcRenderer.invoke(IPC.evenementsCreate, input),
+    update: (id: number, input: Partial<NouvelEvenement>) => ipcRenderer.invoke(IPC.evenementsUpdate, id, input),
+    delete: (id: number) => ipcRenderer.invoke(IPC.evenementsDelete, id)
+  },
+  profil: {
+    get: () => ipcRenderer.invoke(IPC.profilGet)
   }
 }
 

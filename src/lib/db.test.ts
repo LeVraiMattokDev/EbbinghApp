@@ -80,4 +80,80 @@ describe('EbbinghDB', () => {
     expect(db.obtenirFiche(fiche.id)).toBeUndefined()
     expect(db.listerFlashcards(fiche.id)).toHaveLength(0)
   })
+
+  it('ajoute des flashcards en masse (import JSON)', () => {
+    const fiche = db.creerFiche({ titre: 'A', cours: '', pages: '', resume: '' }, REF)
+    const cartes = db.ajouterFlashcardsEnMasse(fiche.id, [
+      { question: 'Q1', reponse: 'R1' },
+      { question: 'Q2', reponse: 'R2' },
+      { question: 'Q3', reponse: 'R3' }
+    ])
+    expect(cartes).toHaveLength(3)
+    expect(db.listerFlashcards(fiche.id)).toHaveLength(3)
+  })
+
+  it('enregistrerRevision attribue de l\'XP et démarre une série', () => {
+    const fiche = db.creerFiche({ titre: 'A', cours: '', pages: '', resume: '' }, REF)
+    expect(db.obtenirProfil().xp).toBe(0)
+
+    db.enregistrerRevision(fiche.id, 'moyen', REF)
+    const profil = db.obtenirProfil()
+    expect(profil.xp).toBeGreaterThan(0)
+    expect(profil.serie_actuelle).toBe(1)
+    expect(profil.derniere_activite).toBe(versDateISO(REF))
+  })
+
+  it('la série continue le jour suivant et reset après un jour manqué', () => {
+    const fiche = db.creerFiche({ titre: 'A', cours: '', pages: '', resume: '' }, REF)
+    db.enregistrerRevision(fiche.id, 'moyen', REF)
+    expect(db.obtenirProfil().serie_actuelle).toBe(1)
+
+    const demain = new Date(2026, 0, 2)
+    db.enregistrerRevision(fiche.id, 'moyen', demain)
+    expect(db.obtenirProfil().serie_actuelle).toBe(2)
+
+    const troisJoursPlusTard = new Date(2026, 0, 5)
+    db.enregistrerRevision(fiche.id, 'moyen', troisJoursPlusTard)
+    expect(db.obtenirProfil().serie_actuelle).toBe(1)
+    expect(db.obtenirProfil().meilleure_serie).toBe(2)
+  })
+
+  it('gère les pièces jointes (ajout, liste, suppression)', () => {
+    const fiche = db.creerFiche({ titre: 'A', cours: '', pages: '', resume: '' }, REF)
+    const piece = db.ajouterPieceJointe(fiche.id, 'cours.pdf', 'uuid-1.pdf', 'application/pdf', 12345, REF)
+    expect(db.listerPiecesJointes(fiche.id)).toHaveLength(1)
+    db.supprimerPieceJointe(piece.id)
+    expect(db.listerPiecesJointes(fiche.id)).toHaveLength(0)
+  })
+
+  it('gère les notes (création, modification, liste globale et par fiche)', () => {
+    const fiche = db.creerFiche({ titre: 'A', cours: '', pages: '', resume: '' }, REF)
+    const note = db.creerNote({ fiche_id: fiche.id, titre: 'Idée', contenu: 'À creuser' }, REF)
+    const noteLibre = db.creerNote({ fiche_id: null, titre: 'Libre', contenu: '' }, REF)
+
+    expect(db.listerNotes()).toHaveLength(2)
+    expect(db.listerNotesFiche(fiche.id)).toHaveLength(1)
+
+    const modifiee = db.modifierNote(note.id, { contenu: 'Approfondi' })
+    expect(modifiee?.contenu).toBe('Approfondi')
+
+    db.supprimerNote(noteLibre.id)
+    expect(db.listerNotes()).toHaveLength(1)
+  })
+
+  it('gère les événements du planning', () => {
+    const evt = db.creerEvenement({
+      fiche_id: null,
+      titre: 'Examen',
+      description: '',
+      date_debut: '2026-02-01',
+      date_fin: null,
+      toute_la_journee: true
+    })
+    expect(db.listerEvenements('2026-01-01', '2026-12-31')).toHaveLength(1)
+    const modifie = db.modifierEvenement(evt.id, { titre: 'Examen final' })
+    expect(modifie?.titre).toBe('Examen final')
+    db.supprimerEvenement(evt.id)
+    expect(db.listerEvenements()).toHaveLength(0)
+  })
 })

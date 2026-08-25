@@ -4,7 +4,19 @@
  * pour que ce fichier reste importable depuis les trois processus sans ambiguïté.
  */
 import type { Difficulte } from './spacedRepetition'
-import type { Fiche, FicheAvecStatut, Flashcard, HistoriqueEntree, NouvelleFiche } from './db'
+import type {
+  Evenement,
+  Fiche,
+  FicheAvecStatut,
+  Flashcard,
+  HistoriqueEntree,
+  Note,
+  NouvelEvenement,
+  NouvelleFiche,
+  NouvelleNote,
+  PieceJointe,
+  Profil
+} from './db'
 
 export const IPC = {
   fichesList: 'fiches:list',
@@ -15,10 +27,26 @@ export const IPC = {
   fichesDelete: 'fiches:delete',
   flashcardsList: 'flashcards:list',
   flashcardsCreate: 'flashcards:create',
+  flashcardsCreateMany: 'flashcards:create-many',
   flashcardsUpdate: 'flashcards:update',
   flashcardsDelete: 'flashcards:delete',
   revisionsRecord: 'revisions:record',
-  revisionsHistory: 'revisions:history'
+  revisionsHistory: 'revisions:history',
+  attachmentsChoisirEtAjouter: 'attachments:choisir-et-ajouter',
+  attachmentsList: 'attachments:list',
+  attachmentsOuvrir: 'attachments:ouvrir',
+  attachmentsDelete: 'attachments:delete',
+  notesList: 'notes:list',
+  notesListFiche: 'notes:list-fiche',
+  notesGet: 'notes:get',
+  notesCreate: 'notes:create',
+  notesUpdate: 'notes:update',
+  notesDelete: 'notes:delete',
+  evenementsList: 'evenements:list',
+  evenementsCreate: 'evenements:create',
+  evenementsUpdate: 'evenements:update',
+  evenementsDelete: 'evenements:delete',
+  profilGet: 'profil:get'
 } as const
 
 /** API exposée au renderer via le preload (window.api). */
@@ -34,11 +62,38 @@ export interface EbbinghApi {
   flashcards: {
     list(ficheId: number): Promise<Flashcard[]>
     create(ficheId: number, question: string, reponse: string): Promise<Flashcard>
+    /** Import en masse (ex: JSON généré par une IA) — voir ImportJsonModal.tsx. */
+    createMany(ficheId: number, cartes: { question: string; reponse: string }[]): Promise<Flashcard[]>
     update(id: number, question: string, reponse: string): Promise<void>
     delete(id: number): Promise<void>
   }
   revisions: {
     record(ficheId: number, difficulte: Difficulte): Promise<Fiche>
     history(ficheId: number): Promise<HistoriqueEntree[]>
+  }
+  attachments: {
+    /** Ouvre le sélecteur de fichiers natif, copie les fichiers choisis, et les enregistre pour la fiche. */
+    choisirEtAjouter(ficheId: number): Promise<PieceJointe[]>
+    list(ficheId: number): Promise<PieceJointe[]>
+    /** Ouvre la pièce jointe avec l'application par défaut du système. */
+    ouvrir(id: number): Promise<void>
+    delete(id: number): Promise<void>
+  }
+  notes: {
+    list(): Promise<Note[]>
+    listFiche(ficheId: number): Promise<Note[]>
+    get(id: number): Promise<Note | undefined>
+    create(input: NouvelleNote): Promise<Note>
+    update(id: number, input: Partial<Pick<NouvelleNote, 'titre' | 'contenu' | 'fiche_id'>>): Promise<Note | undefined>
+    delete(id: number): Promise<void>
+  }
+  evenements: {
+    list(depuisISO?: string, jusquaISO?: string): Promise<Evenement[]>
+    create(input: NouvelEvenement): Promise<Evenement>
+    update(id: number, input: Partial<NouvelEvenement>): Promise<Evenement | undefined>
+    delete(id: number): Promise<void>
+  }
+  profil: {
+    get(): Promise<Profil>
   }
 }

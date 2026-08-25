@@ -1,8 +1,10 @@
-import { ipcMain } from 'electron'
+import { dialog, ipcMain, shell } from 'electron'
 import { IPC } from '@lib/ipcContract'
 import type { Difficulte } from '@lib/spacedRepetition'
-import type { NouvelleFiche } from '@lib/db'
+import type { NouvelEvenement, NouvelleFiche, NouvelleNote } from '@lib/db'
 import { getDb } from './database'
+import { cheminPieceJointeStockee, copierFichierVersStockage, supprimerFichierStocke } from './attachments'
+import { getMainWindow } from './window'
 
 /** Enregistre l'ensemble des handlers IPC (invoke/handle) exposant la DB au renderer via le preload. */
 export function registerIpcHandlers(): void {
@@ -21,6 +23,11 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.flashcardsCreate, (_event, ficheId: number, question: string, reponse: string) =>
     db.ajouterFlashcard(ficheId, question, reponse)
   )
+  ipcMain.handle(
+    IPC.flashcardsCreateMany,
+    (_event, ficheId: number, cartes: { question: string; reponse: string }[]) =>
+      db.ajouterFlashcardsEnMasse(ficheId, cartes)
+  )
   ipcMain.handle(IPC.flashcardsUpdate, (_event, id: number, question: string, reponse: string) =>
     db.modifierFlashcard(id, question, reponse)
   )
@@ -30,4 +37,51 @@ export function registerIpcHandlers(): void {
     db.enregistrerRevision(ficheId, difficulte)
   )
   ipcMain.handle(IPC.revisionsHistory, (_event, ficheId: number) => db.historiqueFiche(ficheId))
+
+  ipcMain.handle(IPC.attachmentsChoisirEtAjouter, async (_event, ficheId: number) => {
+    const win = getMainWindow()
+    const options: Electron.OpenDialogOptions = {
+      properties: ['openFile', 'multiSelections'],
+      title: 'Choisir des pièces jointes'
+    }
+    const resultat = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
+    if (resultat.canceled) return []
+    return resultat.filePaths.map((chemin) => {
+      const fichier = copierFichierVersStockage(chemin)
+      return db.ajouterPieceJointe(ficheId, fichier.nomOriginal, fichier.nomStocke, fichier.typeMime, fichier.tailleOctets)
+    })
+  })
+  ipcMain.handle(IPC.attachmentsList, (_event, ficheId: number) => db.listerPiecesJointes(ficheId))
+  ipcMain.handle(IPC.attachmentsOuvrir, async (_event, id: number) => {
+    const piece = db.obtenirPieceJointe(id)
+    if (!piece) return
+    await shell.openPath(cheminPieceJointeStockee(piece.nom_stocke))
+  })
+  ipcMain.handle(IPC.attachmentsDelete, (_event, id: number) => {
+    const piece = db.obtenirPieceJointe(id)
+    if (piece) supprimerFichierStocke(piece.nom_stocke)
+    db.supprimerPieceJointe(id)
+  })
+
+  ipcMain.handle(IPC.notesList, () => db.listerNotes())
+  ipcMain.handle(IPC.notesListFiche, (_event, ficheId: number) => db.listerNotesFiche(ficheId))
+  ipcMain.handle(IPC.notesGet, (_event, id: number) => db.obtenirNote(id))
+  ipcMain.handle(IPC.notesCreate, (_event, input: NouvelleNote) => db.creerNote(input))
+  ipcMain.handle(
+    IPC.notesUpdate,
+    (_event, id: number, input: Partial<Pick<NouvelleNote, 'titre' | 'contenu' | 'fiche_id'>>) =>
+      db.modifierNote(id, input)
+  )
+  ipcMain.handle(IPC.notesDelete, (_event, id: number) => db.supprimerNote(id))
+
+  ipcMain.handle(IPC.evenementsList, (_event, depuisISO?: string, jusquaISO?: string) =>
+    db.listerEvenements(depuisISO, jusquaISO)
+  )
+  ipcMain.handle(IPC.evenementsCreate, (_event, input: NouvelEvenement) => db.creerEvenement(input))
+  ipcMain.handle(IPC.evenementsUpdate, (_event, id: number, input: Partial<NouvelEvenement>) =>
+    db.modifierEvenement(id, input)
+  )
+  ipcMain.handle(IPC.evenementsDelete, (_event, id: number) => db.supprimerEvenement(id))
+
+  ipcMain.handle(IPC.profilGet, () => db.obtenirProfil())
 }
