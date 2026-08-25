@@ -3,6 +3,7 @@ import type { FicheAvecStatut, Note } from '@lib/db'
 import { api } from '../api'
 import NoteCard from './NoteCard'
 import NoteEditorModal from './NoteEditorModal'
+import NoteLectureModal from './NoteLectureModal'
 
 interface Props {
   refreshKey: number
@@ -13,6 +14,7 @@ export default function NotesView({ refreshKey, onOuvrirFiche }: Props): JSX.Ele
   const [notes, setNotes] = useState<Note[] | null>(null)
   const [fiches, setFiches] = useState<FicheAvecStatut[]>([])
   const [creationOuverte, setCreationOuverte] = useState(false)
+  const [noteEnLecture, setNoteEnLecture] = useState<Note | null>(null)
   const [noteEnEdition, setNoteEnEdition] = useState<Note | null>(null)
   const [rechargementLocal, setRechargementLocal] = useState(0)
 
@@ -64,7 +66,7 @@ export default function NotesView({ refreshKey, onOuvrirFiche }: Props): JSX.Ele
               key={note.id}
               note={note}
               ficheTitre={note.fiche_id !== null ? fichesParId.get(note.fiche_id) : undefined}
-              onOuvrir={() => setNoteEnEdition(note)}
+              onOuvrir={() => setNoteEnLecture(note)}
               onOuvrirFiche={onOuvrirFiche}
               onSupprimer={() => void supprimer(note.id, note.titre)}
             />
@@ -93,6 +95,22 @@ export default function NotesView({ refreshKey, onOuvrirFiche }: Props): JSX.Ele
             await api.notes.update(noteEnEdition.id, input)
             setNoteEnEdition(null)
             recharger()
+          }}
+        />
+      )}
+
+      {noteEnLecture && (
+        <NoteLectureModal
+          note={noteEnLecture}
+          ficheTitre={noteEnLecture.fiche_id !== null ? fichesParId.get(noteEnLecture.fiche_id) : undefined}
+          onFermer={() => setNoteEnLecture(null)}
+          onModifier={() => {
+            setNoteEnEdition(noteEnLecture)
+            setNoteEnLecture(null)
+          }}
+          onOuvrirFiche={(ficheId) => {
+            setNoteEnLecture(null)
+            onOuvrirFiche(ficheId)
           }}
         />
       )}

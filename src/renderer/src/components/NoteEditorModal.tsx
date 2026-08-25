@@ -56,6 +56,7 @@ export default function NoteEditorModal({ note, fiches, onFermer, onEnregistrer 
             placeholder="Écris ta note ici…"
             rows={8}
           />
+          <span className="champ-astuce">Markdown supporté : **gras**, # Titre, ## Sous-titre, - liste</span>
         </label>
 
         <label className="champ">
