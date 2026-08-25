@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import type { Profil } from '@lib/db'
+import { api } from './api'
 import NavBar, { type VueId } from './components/NavBar'
 import TodayView from './components/TodayView'
 import AllFichesView from './components/AllFichesView'
@@ -20,9 +22,19 @@ type Vue =
 export default function App(): JSX.Element {
   const [vue, setVue] = useState<Vue>({ type: 'aujourdhui' })
   const [refreshKey, setRefreshKey] = useState(0)
+  const [profil, setProfil] = useState<Profil | null>(null)
+
+  const rafraichirProfil = useCallback((): void => {
+    void api.profil.get().then(setProfil)
+  }, [])
+
+  useEffect(() => {
+    rafraichirProfil()
+  }, [rafraichirProfil])
 
   function rafraichir(): void {
     setRefreshKey((k) => k + 1)
+    rafraichirProfil()
   }
 
   function naviguerOnglet(id: VueId): void {
@@ -33,7 +45,7 @@ export default function App(): JSX.Element {
 
   return (
     <div className="app">
-      <NavBar vueActive={ongletActif} onNaviguer={naviguerOnglet} />
+      <NavBar vueActive={ongletActif} onNaviguer={naviguerOnglet} profil={profil} />
       <main className="contenu">
         {vue.type === 'aujourdhui' && (
           <TodayView refreshKey={refreshKey} onReviser={(ficheId) => setVue({ type: 'revision', ficheId })} />
@@ -68,6 +80,7 @@ export default function App(): JSX.Element {
         {vue.type === 'revision' && (
           <ReviewView
             ficheId={vue.ficheId}
+            onRevisionEnregistree={rafraichirProfil}
             onTermine={() => {
               rafraichir()
               setVue({ type: 'aujourdhui' })

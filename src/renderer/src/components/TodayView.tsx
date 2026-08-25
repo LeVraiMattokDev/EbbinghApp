@@ -26,30 +26,56 @@ export default function TodayView({ refreshKey, onReviser }: Props): JSX.Element
   if (fiches.length === 0) {
     return (
       <div className="etat-vide">
-        <p>Aucune fiche à réviser aujourd'hui. 🎉</p>
+        <div className="etat-vide-illustration" aria-hidden="true">
+          🎉
+        </div>
+        <p>Aucune fiche à réviser aujourd'hui.</p>
         <p className="etat-vide-sous-texte">Reviens plus tard, ou crée une nouvelle fiche.</p>
       </div>
     )
   }
 
+  const enRetard = fiches.filter((f) => f.statut === 'en_retard').length
+
   return (
-    <div className="liste-fiches">
-      {fiches.map((fiche) => (
-        <div className="carte-fiche" key={fiche.id}>
-          <div className="carte-fiche-entete">
-            <h3>{fiche.titre}</h3>
-            <StatusBadge statut={fiche.statut} joursAvantRevision={fiche.joursAvantRevision} />
-          </div>
-          <p className="carte-fiche-meta">
-            {fiche.cours || 'Sans cours'} {fiche.pages && `· p. ${fiche.pages}`}
+    <div className="vue">
+      <header className="entete-vue">
+        <div>
+          <h1 className="entete-vue-titre">Aujourd'hui</h1>
+          <p className="entete-vue-sous-titre">
+            {fiches.length} fiche{fiches.length > 1 ? 's' : ''} à réviser
+            {enRetard > 0 && (
+              <>
+                {' '}
+                · <span className="accent-retard">{enRetard} en retard</span>
+              </>
+            )}
           </p>
-          <div className="carte-fiche-actions">
-            <button className="btn btn-primaire" onClick={() => onReviser(fiche.id)}>
-              Réviser
-            </button>
-          </div>
         </div>
-      ))}
+      </header>
+
+      <div className="liste-fiches">
+        {fiches.map((fiche) => (
+          <div className={`carte-fiche carte-fiche-${fiche.statut}`} key={fiche.id}>
+            <div className="carte-fiche-entete">
+              <h3>{fiche.titre}</h3>
+              <StatusBadge statut={fiche.statut} joursAvantRevision={fiche.joursAvantRevision} />
+            </div>
+            <p className="carte-fiche-meta">
+              <span className="puce-meta">{fiche.cours || 'Sans cours'}</span>
+              {fiche.pages && <span className="puce-meta">p. {fiche.pages}</span>}
+              <span className="puce-meta">
+                {fiche.nb_revisions} révision{fiche.nb_revisions > 1 ? 's' : ''}
+              </span>
+            </p>
+            <div className="carte-fiche-actions">
+              <button className="btn btn-primaire" onClick={() => onReviser(fiche.id)}>
+                Réviser
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

@@ -31,7 +31,12 @@ export default function CreateFicheView({ onCreee }: Props): JSX.Element {
 
   return (
     <form className="formulaire" onSubmit={(e) => void soumettre(e)}>
-      <h2>Nouvelle fiche</h2>
+      <header className="formulaire-entete">
+        <h2>Nouvelle fiche</h2>
+        <p className="formulaire-aide">
+          Une fiche = un contenu à mémoriser. Elle réapparaîtra automatiquement aux bons intervalles.
+        </p>
+      </header>
 
       <label className="champ">
         <span>Titre *</span>

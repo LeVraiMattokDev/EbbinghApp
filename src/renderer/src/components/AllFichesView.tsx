@@ -34,44 +34,61 @@ export default function AllFichesView({ refreshKey, onOuvrir, onReviser, onFiche
   if (fiches.length === 0) {
     return (
       <div className="etat-vide">
+        <div className="etat-vide-illustration" aria-hidden="true">
+          📚
+        </div>
         <p>Aucune fiche pour l'instant.</p>
         <p className="etat-vide-sous-texte">Crée ta première fiche pour commencer à réviser.</p>
       </div>
     )
   }
 
+  const totalRevisions = fiches.reduce((somme, f) => somme + f.nb_revisions, 0)
+
   return (
-    <div className="table-fiches">
-      <div className="table-fiches-entete">
-        <span>Titre</span>
-        <span>Cours</span>
-        <span>Statut</span>
-        <span>Révisions</span>
-        <span></span>
-      </div>
-      {fiches.map((fiche) => (
-        <div className="table-fiches-ligne" key={fiche.id}>
-          <span className="table-fiches-titre" onClick={() => onOuvrir(fiche.id)}>
-            {fiche.titre}
-          </span>
-          <span>{fiche.cours || '—'}</span>
-          <span>
-            <StatusBadge statut={fiche.statut} joursAvantRevision={fiche.joursAvantRevision} />
-          </span>
-          <span>{fiche.nb_revisions}</span>
-          <span className="table-fiches-actions">
-            <button className="btn btn-discret" onClick={() => onOuvrir(fiche.id)}>
-              Ouvrir
-            </button>
-            <button className="btn btn-primaire" onClick={() => onReviser(fiche.id)}>
-              Réviser
-            </button>
-            <button className="btn btn-danger" onClick={() => void supprimer(fiche.id, fiche.titre)}>
-              Supprimer
-            </button>
-          </span>
+    <div className="vue">
+      <header className="entete-vue">
+        <div>
+          <h1 className="entete-vue-titre">Toutes les fiches</h1>
+          <p className="entete-vue-sous-titre">
+            {fiches.length} fiche{fiches.length > 1 ? 's' : ''} · {totalRevisions} révision
+            {totalRevisions > 1 ? 's' : ''} au total
+          </p>
         </div>
-      ))}
+      </header>
+
+      <div className="table-fiches">
+        <div className="table-fiches-entete">
+          <span>Titre</span>
+          <span>Cours</span>
+          <span>Statut</span>
+          <span>Révisions</span>
+          <span></span>
+        </div>
+        {fiches.map((fiche) => (
+          <div className="table-fiches-ligne" key={fiche.id}>
+            <span className="table-fiches-titre" onClick={() => onOuvrir(fiche.id)}>
+              {fiche.titre}
+            </span>
+            <span className="table-fiches-discret">{fiche.cours || '—'}</span>
+            <span>
+              <StatusBadge statut={fiche.statut} joursAvantRevision={fiche.joursAvantRevision} />
+            </span>
+            <span className="table-fiches-compteur">{fiche.nb_revisions}</span>
+            <span className="table-fiches-actions">
+              <button className="btn btn-discret btn-petit" onClick={() => onOuvrir(fiche.id)}>
+                Ouvrir
+              </button>
+              <button className="btn btn-primaire btn-petit" onClick={() => onReviser(fiche.id)}>
+                Réviser
+              </button>
+              <button className="btn btn-danger btn-petit" onClick={() => void supprimer(fiche.id, fiche.titre)}>
+                Supprimer
+              </button>
+            </span>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
