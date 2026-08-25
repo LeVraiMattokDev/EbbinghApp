@@ -1,7 +1,11 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
+import { applyTheme, getStoredTheme } from './theme'
 import './styles.css'
+
+// Appliqué avant le premier rendu pour éviter un flash du mauvais thème.
+applyTheme(getStoredTheme())
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

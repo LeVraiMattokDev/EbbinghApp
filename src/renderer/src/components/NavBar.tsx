@@ -1,6 +1,7 @@
 import type { Profil } from '@lib/db'
 import Logo from './Logo'
 import ProgressionWidget from './ProgressionWidget'
+import ThemeToggle from './ThemeToggle'
 
 export type VueId = 'aujourdhui' | 'toutes' | 'creer' | 'notes' | 'planning'
 
@@ -47,6 +48,7 @@ export default function NavBar({ vueActive, onNaviguer, profil }: Props): JSX.El
           <span className="onglet-creer-signe">+</span>
           Nouvelle fiche
         </button>
+        <ThemeToggle />
         <ProgressionWidget profil={profil} />
       </div>
     </nav>
