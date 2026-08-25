@@ -661,6 +661,183 @@ body {
   margin: 0;
 }
 
+/* Planning / agenda */
+
+.planning-entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.planning-entete h2 {
+  margin: 0;
+}
+
+.planning-corps {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.planning-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.planning-section-titre {
+  margin: 0;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--couleur-texte-discret);
+  border-bottom: 1px solid var(--couleur-bordure);
+  padding-bottom: 6px;
+}
+
+.planning-section-titre-retard {
+  color: var(--couleur-retard);
+}
+
+.planning-section-titre-aujourdhui {
+  color: var(--couleur-primaire);
+}
+
+.agenda-jour {
+  background: var(--couleur-carte);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: var(--rayon);
+  padding: 16px 18px;
+}
+
+.agenda-jour + .agenda-jour {
+  margin-top: 12px;
+}
+
+.agenda-jour-retard {
+  border-left: 3px solid var(--couleur-retard);
+}
+
+.agenda-jour-aujourdhui {
+  border-left: 3px solid var(--couleur-primaire);
+}
+
+.agenda-jour-entete {
+  margin: 0 0 12px 0;
+  font-size: 0.95rem;
+}
+
+.agenda-jour-vide {
+  margin: 0;
+  color: var(--couleur-texte-discret);
+  font-size: 0.85rem;
+}
+
+.agenda-jour-liste {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.agenda-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--rayon);
+}
+
+.agenda-item-revision {
+  cursor: pointer;
+}
+
+.agenda-item-revision:hover {
+  background: var(--couleur-fond);
+}
+
+.agenda-item-titre {
+  font-weight: 500;
+}
+
+.agenda-item-evenement {
+  align-items: flex-start;
+  background: var(--couleur-fond);
+}
+
+.agenda-item-icone {
+  font-size: 1.1rem;
+  line-height: 1.4;
+}
+
+.agenda-item-corps {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.agenda-item-corps .agenda-item-titre {
+  margin: 0;
+}
+
+.agenda-item-description {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--couleur-texte-discret);
+}
+
+.agenda-item-lien {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--couleur-primaire);
+}
+
+.agenda-item-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.modale-formulaire {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.champ-ligne {
+  display: flex;
+  gap: 12px;
+}
+
+.champ-ligne .champ {
+  flex: 1;
+}
+
+.champ select {
+  font-family: inherit;
+  font-size: 0.95rem;
+  padding: 9px 12px;
+  border-radius: var(--rayon);
+  border: 1px solid var(--couleur-bordure);
+  color: var(--couleur-texte);
+  background: var(--couleur-carte);
+}
+
+.champ select:focus {
+  outline: 2px solid var(--couleur-primaire);
+  outline-offset: -1px;
+}
+
+.champ-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+  color: var(--couleur-texte);
+  cursor: pointer;
+}
+
 /* Vue Notes */
 
 .vue-notes {

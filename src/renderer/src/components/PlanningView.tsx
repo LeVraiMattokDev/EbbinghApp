@@ -1,9 +1,213 @@
+import { useEffect, useMemo, useState } from 'react'
+import type { Evenement, FicheAvecStatut } from '@lib/db'
+import { api } from '../api'
+import StatusBadge from './StatusBadge'
+import EvenementModal from './EvenementModal'
+
 interface Props {
   refreshKey: number
   onOuvrirFiche: (ficheId: number) => void
 }
 
-/** Placeholder — remplacé par l'agent en charge de la fonctionnalité Planning/Agenda. */
-export default function PlanningView(_props: Props): JSX.Element {
-  return <p className="etat-vide">Planning — à venir.</p>
+interface JourAgenda {
+  dateISO: string
+  revisions: FicheAvecStatut[]
+  evenements: Evenement[]
+}
+
+function versDateISO(date: Date): string {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+function depuisDateISO(iso: string): Date {
+  const [y, m, d] = iso.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+
+const FORMAT_COURT = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' })
+
+function formaterJour(dateISO: string): string {
+  const date = depuisDateISO(dateISO)
+  const options: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long' }
+  if (date.getFullYear() !== new Date().getFullYear()) options.year = 'numeric'
+  const libelle = new Intl.DateTimeFormat('fr-FR', options).format(date)
+  return libelle.charAt(0).toUpperCase() + libelle.slice(1)
+}
+
+export default function PlanningView({ refreshKey, onOuvrirFiche }: Props): JSX.Element {
+  const [fiches, setFiches] = useState<FicheAvecStatut[] | null>(null)
+  const [evenements, setEvenements] = useState<Evenement[] | null>(null)
+  const [modaleOuverte, setModaleOuverte] = useState(false)
+  const [evenementEnEdition, setEvenementEnEdition] = useState<Evenement | null>(null)
+
+  async function recharger(): Promise<void> {
+    const [f, e] = await Promise.all([api.fiches.list(), api.evenements.list()])
+    setFiches(f)
+    setEvenements(e)
+  }
+
+  useEffect(() => {
+    void recharger()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refreshKey])
+
+  const todayISO = versDateISO(new Date())
+
+  const ficheParId = useMemo(() => {
+    const map = new Map<number, FicheAvecStatut>()
+    fiches?.forEach((f) => map.set(f.id, f))
+    return map
+  }, [fiches])
+
+  const jours = useMemo(() => {
+    if (!fiches || !evenements) return []
+    const map = new Map<string, JourAgenda>()
+    function jour(dateISO: string): JourAgenda {
+      let j = map.get(dateISO)
+      if (!j) {
+        j = { dateISO, revisions: [], evenements: [] }
+        map.set(dateISO, j)
+      }
+      return j
+    }
+    fiches.forEach((f) => jour(f.prochaine_revision).revisions.push(f))
+    evenements.forEach((e) => jour(e.date_debut).evenements.push(e))
+    return Array.from(map.values()).sort((a, b) => a.dateISO.localeCompare(b.dateISO))
+  }, [fiches, evenements])
+
+  if (fiches === null || evenements === null) return <p className="etat-vide">Chargement…</p>
+
+  const totalElements = fiches.length + evenements.length
+  const joursEnRetard = jours.filter((j) => j.dateISO < todayISO)
+  const jourAujourdhui = jours.find((j) => j.dateISO === todayISO) ?? {
+    dateISO: todayISO,
+    revisions: [],
+    evenements: []
+  }
+  const joursAVenir = jours.filter((j) => j.dateISO > todayISO)
+
+  function ouvrirCreation(): void {
+    setEvenementEnEdition(null)
+    setModaleOuverte(true)
+  }
+
+  function ouvrirEdition(ev: Evenement): void {
+    setEvenementEnEdition(ev)
+    setModaleOuverte(true)
+  }
+
+  async function supprimer(ev: Evenement): Promise<void> {
+    if (!confirm(`Supprimer l'événement "${ev.titre}" ?`)) return
+    await api.evenements.delete(ev.id)
+    await recharger()
+  }
+
+  async function apresEnregistrement(): Promise<void> {
+    setModaleOuverte(false)
+    setEvenementEnEdition(null)
+    await recharger()
+  }
+
+  function rendreJour(j: JourAgenda, styleClasse?: string): JSX.Element {
+    return (
+      <div className={`agenda-jour ${styleClasse ?? ''}`} key={j.dateISO}>
+        <h4 className="agenda-jour-entete">{formaterJour(j.dateISO)}</h4>
+        {j.revisions.length === 0 && j.evenements.length === 0 && (
+          <p className="agenda-jour-vide">Rien de prévu.</p>
+        )}
+        <div className="agenda-jour-liste">
+          {j.revisions.map((f) => (
+            <div
+              className="agenda-item agenda-item-revision"
+              key={`fiche-${f.id}`}
+              onClick={() => onOuvrirFiche(f.id)}
+            >
+              <StatusBadge statut={f.statut} joursAvantRevision={f.joursAvantRevision} />
+              <span className="agenda-item-titre">{f.titre}</span>
+            </div>
+          ))}
+          {j.evenements.map((ev) => {
+            const ficheLiee = ev.fiche_id !== null ? ficheParId.get(ev.fiche_id) : undefined
+            return (
+              <div className="agenda-item agenda-item-evenement" key={`ev-${ev.id}`}>
+                <span className="agenda-item-icone">📌</span>
+                <div className="agenda-item-corps">
+                  <p className="agenda-item-titre">
+                    {ev.titre}
+                    {ev.date_fin && ev.date_fin !== ev.date_debut
+                      ? ` → ${FORMAT_COURT.format(depuisDateISO(ev.date_fin))}`
+                      : ''}
+                  </p>
+                  {ev.description && <p className="agenda-item-description">{ev.description}</p>}
+                  {ficheLiee && <p className="agenda-item-lien">Lié à : {ficheLiee.titre}</p>}
+                </div>
+                <div className="agenda-item-actions">
+                  <button className="btn btn-discret btn-petit" onClick={() => ouvrirEdition(ev)}>
+                    Modifier
+                  </button>
+                  <button className="btn btn-danger btn-petit" onClick={() => void supprimer(ev)}>
+                    Supprimer
+                  </button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="planning">
+      <div className="planning-entete">
+        <h2>Planning</h2>
+        <button className="btn btn-primaire" onClick={ouvrirCreation}>
+          + Nouvel événement
+        </button>
+      </div>
+
+      {totalElements === 0 ? (
+        <div className="etat-vide">
+          <p>Rien de prévu pour l'instant.</p>
+          <p className="etat-vide-sous-texte">Ajoute un événement, ou crée des fiches à réviser.</p>
+        </div>
+      ) : (
+        <div className="planning-corps">
+          {joursEnRetard.length > 0 && (
+            <div className="planning-section">
+              <h3 className="planning-section-titre planning-section-titre-retard">En retard</h3>
+              {joursEnRetard.map((j) => rendreJour(j, 'agenda-jour-retard'))}
+            </div>
+          )}
+
+          <div className="planning-section">
+            <h3 className="planning-section-titre planning-section-titre-aujourdhui">Aujourd'hui</h3>
+            {rendreJour(jourAujourdhui, 'agenda-jour-aujourdhui')}
+          </div>
+
+          {joursAVenir.length > 0 && (
+            <div className="planning-section">
+              <h3 className="planning-section-titre">À venir</h3>
+              {joursAVenir.map((j) => rendreJour(j))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {modaleOuverte && (
+        <EvenementModal
+          evenement={evenementEnEdition ?? undefined}
+          fiches={fiches}
+          onFermer={() => {
+            setModaleOuverte(false)
+            setEvenementEnEdition(null)
+          }}
+          onEnregistre={() => void apresEnregistrement()}
+        />
+      )}
+    </div>
+  )
 }
