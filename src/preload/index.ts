@@ -29,6 +29,8 @@ const api: EbbinghApi = {
   },
   revisions: {
     record: (ficheId: number, difficulte: Difficulte) => ipcRenderer.invoke(IPC.revisionsRecord, ficheId, difficulte),
+    recordCard: (flashcardId: number, difficulte: Difficulte) =>
+      ipcRenderer.invoke(IPC.revisionsRecordCard, flashcardId, difficulte),
     history: (ficheId: number) => ipcRenderer.invoke(IPC.revisionsHistory, ficheId)
   },
   attachments: {

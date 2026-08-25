@@ -141,6 +141,67 @@ describe('EbbinghDB', () => {
     expect(db.listerNotes()).toHaveLength(1)
   })
 
+  it('une flashcard neuve est due dès sa création, et sa création rend la fiche due aussi', () => {
+    const fiche = db.creerFiche({ titre: 'A', cours: '', pages: '', resume: '' }, REF)
+    const demain = new Date(2026, 0, 2)
+    db.enregistrerRevision(fiche.id, 'facile', REF) // fiche à J+3 (sans carte, aucun effet sur ses futures cartes)
+    const carte = db.ajouterFlashcard(fiche.id, 'Q1', 'R1', demain)
+    expect(carte.prochaine_revision).toBe(versDateISO(demain))
+    // La création d'une carte due aujourd'hui ramène la fiche à "due" (min des cartes), même si
+    // sa propre note de fiche-entière avait été repoussée plus tard.
+    expect(db.obtenirFiche(fiche.id)!.prochaine_revision).toBe(versDateISO(demain))
+  })
+
+  it('enregistrerRevisionCarte planifie chaque carte indépendamment des autres', () => {
+    const fiche = db.creerFiche({ titre: 'A', cours: '', pages: '', resume: '' }, REF)
+    const c1 = db.ajouterFlashcard(fiche.id, 'Q1', 'R1', REF)
+    const c2 = db.ajouterFlashcard(fiche.id, 'Q2', 'R2', REF)
+
+    const { flashcard: c1Revisee } = db.enregistrerRevisionCarte(c1.id, 'facile', REF) // -> 3 jours
+    const { flashcard: c2Revisee } = db.enregistrerRevisionCarte(c2.id, 'dur', REF) // -> reste à 1 jour
+
+    expect(c1Revisee.intervalle_actuel).toBe(3)
+    expect(c2Revisee.intervalle_actuel).toBe(1)
+    expect(c1Revisee.nb_revisions).toBe(1)
+
+    // La fiche adopte la plus proche échéance parmi ses cartes (ici c2, à J+1).
+    const ficheMaj = db.obtenirFiche(fiche.id)!
+    expect(ficheMaj.prochaine_revision).toBe(versDateISO(new Date(2026, 0, 2)))
+  })
+
+  it('enregistrerRevisionCarte attribue de l\'XP et journalise avec le flashcard_id', () => {
+    const fiche = db.creerFiche({ titre: 'A', cours: '', pages: '', resume: '' }, REF)
+    const carte = db.ajouterFlashcard(fiche.id, 'Q1', 'R1', REF)
+
+    db.enregistrerRevisionCarte(carte.id, 'moyen', REF)
+    expect(db.obtenirProfil().xp).toBeGreaterThan(0)
+
+    const historique = db.historiqueFiche(fiche.id)
+    expect(historique).toHaveLength(1)
+    expect(historique[0].flashcard_id).toBe(carte.id)
+    expect(historique[0].difficulte).toBe('moyen')
+  })
+
+  it('supprimer la carte la plus proche échéance recalcule la date de la fiche', () => {
+    const fiche = db.creerFiche({ titre: 'A', cours: '', pages: '', resume: '' }, REF)
+    const c1 = db.ajouterFlashcard(fiche.id, 'Q1', 'R1', REF)
+    db.ajouterFlashcard(fiche.id, 'Q2', 'R2', REF)
+    db.enregistrerRevisionCarte(c1.id, 'facile', REF) // c1 -> J+3, c2 reste à J+0
+
+    db.supprimerFlashcard(c1.id, REF)
+    // Il ne reste que c2, due aujourd'hui : la fiche redevient due aujourd'hui.
+    expect(db.obtenirFiche(fiche.id)!.prochaine_revision).toBe(versDateISO(REF))
+  })
+
+  it('une fiche qui perd sa dernière carte redevient due au jour de la suppression', () => {
+    const fiche = db.creerFiche({ titre: 'A', cours: '', pages: '', resume: '' }, REF)
+    const carte = db.ajouterFlashcard(fiche.id, 'Q1', 'R1', REF)
+    db.enregistrerRevisionCarte(carte.id, 'facile', REF) // -> J+3
+    const troisJoursPlusTard = new Date(2026, 0, 4)
+    db.supprimerFlashcard(carte.id, troisJoursPlusTard)
+    expect(db.obtenirFiche(fiche.id)!.prochaine_revision).toBe(versDateISO(troisJoursPlusTard))
+  })
+
   it('gère les événements du planning', () => {
     const evt = db.creerEvenement({
       fiche_id: null,

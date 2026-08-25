@@ -15,18 +15,25 @@ CREATE TABLE IF NOT EXISTS fiches (
   nb_revisions        INTEGER NOT NULL DEFAULT 0
 );
 
+-- Chaque flashcard a son propre cycle de répétition espacée (indépendant des
+-- autres cartes de la même fiche) : voir enregistrerRevisionCarte() dans db.ts.
 CREATE TABLE IF NOT EXISTS flashcards (
-  id        INTEGER PRIMARY KEY AUTOINCREMENT,
-  fiche_id  INTEGER NOT NULL REFERENCES fiches(id) ON DELETE CASCADE,
-  question  TEXT    NOT NULL,
-  reponse   TEXT    NOT NULL
+  id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+  fiche_id            INTEGER NOT NULL REFERENCES fiches(id) ON DELETE CASCADE,
+  question            TEXT    NOT NULL,
+  reponse             TEXT    NOT NULL,
+  intervalle_actuel   INTEGER NOT NULL DEFAULT 0,
+  prochaine_revision  TEXT    NOT NULL DEFAULT '',
+  nb_revisions        INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS historique_revisions (
-  id        INTEGER PRIMARY KEY AUTOINCREMENT,
-  fiche_id  INTEGER NOT NULL REFERENCES fiches(id) ON DELETE CASCADE,
-  date      TEXT    NOT NULL,
-  difficulte TEXT   NOT NULL CHECK (difficulte IN ('facile', 'moyen', 'dur'))
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  fiche_id     INTEGER NOT NULL REFERENCES fiches(id) ON DELETE CASCADE,
+  -- NULL = révision de la fiche entière (fiche sans flashcards) ; sinon révision d'une carte précise.
+  flashcard_id INTEGER REFERENCES flashcards(id) ON DELETE CASCADE,
+  date         TEXT    NOT NULL,
+  difficulte   TEXT    NOT NULL CHECK (difficulte IN ('facile', 'moyen', 'dur'))
 );
 
 CREATE TABLE IF NOT EXISTS pieces_jointes (

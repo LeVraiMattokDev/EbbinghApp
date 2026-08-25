@@ -36,6 +36,9 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.revisionsRecord, (_event, ficheId: number, difficulte: Difficulte) =>
     db.enregistrerRevision(ficheId, difficulte)
   )
+  ipcMain.handle(IPC.revisionsRecordCard, (_event, flashcardId: number, difficulte: Difficulte) =>
+    db.enregistrerRevisionCarte(flashcardId, difficulte)
+  )
   ipcMain.handle(IPC.revisionsHistory, (_event, ficheId: number) => db.historiqueFiche(ficheId))
 
   ipcMain.handle(IPC.attachmentsChoisirEtAjouter, async (_event, ficheId: number) => {

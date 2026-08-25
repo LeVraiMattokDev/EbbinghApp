@@ -26,11 +26,17 @@ export interface Flashcard {
   fiche_id: number
   question: string
   reponse: string
+  /** Chaque carte a son propre cycle de répétition espacée, indépendant des autres cartes de la fiche. */
+  intervalle_actuel: number
+  prochaine_revision: string
+  nb_revisions: number
 }
 
 export interface HistoriqueEntree {
   id: number
   fiche_id: number
+  /** NULL = révision de la fiche entière (fiche sans flashcards). */
+  flashcard_id: number | null
   date: string
   difficulte: Difficulte
 }
@@ -112,11 +118,42 @@ export function depuisDateISO(iso: string): Date {
 export class EbbinghDB {
   private db: Database.Database
 
-  constructor(dbPath: string) {
+  constructor(dbPath: string, aujourdHui: Date = new Date()) {
     this.db = new Database(dbPath)
     this.db.pragma('journal_mode = WAL')
     this.db.pragma('foreign_keys = ON')
     this.db.exec(schemaSql)
+    this.migrer(aujourdHui)
+  }
+
+  /**
+   * CREATE TABLE IF NOT EXISTS n'ajoute pas de colonnes à une table déjà créée par
+   * une version antérieure du schéma (ex: flashcards sans son propre cycle SRS avant
+   * l'introduction de la révision carte par carte) — on complète ici via ALTER TABLE.
+   */
+  private migrer(aujourdHui: Date): void {
+    const colonnesFlashcards = this.db.prepare("PRAGMA table_info(flashcards)").all() as { name: string }[]
+    const nomsFlashcards = new Set(colonnesFlashcards.map((c) => c.name))
+    if (!nomsFlashcards.has('intervalle_actuel')) {
+      this.db.exec('ALTER TABLE flashcards ADD COLUMN intervalle_actuel INTEGER NOT NULL DEFAULT 0')
+    }
+    if (!nomsFlashcards.has('prochaine_revision')) {
+      this.db.exec("ALTER TABLE flashcards ADD COLUMN prochaine_revision TEXT NOT NULL DEFAULT ''")
+      // Cartes existantes créées avant la migration : due dès aujourd'hui, comme une carte neuve.
+      this.db
+        .prepare("UPDATE flashcards SET prochaine_revision = ? WHERE prochaine_revision = ''")
+        .run(versDateISO(aujourdHui))
+    }
+    if (!nomsFlashcards.has('nb_revisions')) {
+      this.db.exec('ALTER TABLE flashcards ADD COLUMN nb_revisions INTEGER NOT NULL DEFAULT 0')
+    }
+
+    const colonnesHistorique = this.db.prepare("PRAGMA table_info(historique_revisions)").all() as { name: string }[]
+    if (!colonnesHistorique.some((c) => c.name === 'flashcard_id')) {
+      this.db.exec(
+        'ALTER TABLE historique_revisions ADD COLUMN flashcard_id INTEGER REFERENCES flashcards(id) ON DELETE CASCADE'
+      )
+    }
   }
 
   close(): void {
@@ -193,10 +230,14 @@ export class EbbinghDB {
   // Flashcards
   // ---------------------------------------------------------------------
 
-  ajouterFlashcard(ficheId: number, question: string, reponse: string): Flashcard {
+  ajouterFlashcard(ficheId: number, question: string, reponse: string, aujourdHui: Date = new Date()): Flashcard {
     const result = this.db
-      .prepare('INSERT INTO flashcards (fiche_id, question, reponse) VALUES (?, ?, ?)')
-      .run(ficheId, question, reponse)
+      .prepare(`
+        INSERT INTO flashcards (fiche_id, question, reponse, intervalle_actuel, prochaine_revision, nb_revisions)
+        VALUES (?, ?, ?, 0, ?, 0)
+      `)
+      .run(ficheId, question, reponse, versDateISO(aujourdHui))
+    this.resynchroniserProchaineRevisionFiche(ficheId)
     return this.db.prepare('SELECT * FROM flashcards WHERE id = ?').get(result.lastInsertRowid) as Flashcard
   }
 
@@ -210,18 +251,45 @@ export class EbbinghDB {
     this.db.prepare('UPDATE flashcards SET question = ?, reponse = ? WHERE id = ?').run(question, reponse, id)
   }
 
-  supprimerFlashcard(id: number): void {
+  supprimerFlashcard(id: number, aujourdHui: Date = new Date()): void {
+    const carte = this.db.prepare('SELECT fiche_id FROM flashcards WHERE id = ?').get(id) as
+      | { fiche_id: number }
+      | undefined
     this.db.prepare('DELETE FROM flashcards WHERE id = ?').run(id)
+    if (carte) this.resynchroniserProchaineRevisionFiche(carte.fiche_id, aujourdHui)
   }
 
   /** Insertion en masse (import JSON généré par une IA, cf. src/renderer/src/components/ImportJsonModal.tsx). */
-  ajouterFlashcardsEnMasse(ficheId: number, cartes: { question: string; reponse: string }[]): Flashcard[] {
+  ajouterFlashcardsEnMasse(
+    ficheId: number,
+    cartes: { question: string; reponse: string }[],
+    aujourdHui: Date = new Date()
+  ): Flashcard[] {
+    const dateISO = versDateISO(aujourdHui)
     const inserer = this.db.transaction((liste: { question: string; reponse: string }[]) => {
-      const stmt = this.db.prepare('INSERT INTO flashcards (fiche_id, question, reponse) VALUES (?, ?, ?)')
-      for (const carte of liste) stmt.run(ficheId, carte.question, carte.reponse)
+      const stmt = this.db.prepare(`
+        INSERT INTO flashcards (fiche_id, question, reponse, intervalle_actuel, prochaine_revision, nb_revisions)
+        VALUES (?, ?, ?, 0, ?, 0)
+      `)
+      for (const carte of liste) stmt.run(ficheId, carte.question, carte.reponse, dateISO)
     })
     inserer(cartes)
+    this.resynchroniserProchaineRevisionFiche(ficheId, aujourdHui)
     return this.listerFlashcards(ficheId)
+  }
+
+  /**
+   * Recalcule la date de prochaine révision d'une fiche à partir de la plus proche
+   * échéance parmi ses cartes (chacune a son propre cycle, cf. enregistrerRevisionCarte).
+   * Une fiche redevenue sans carte retombe "due aujourd'hui" (comme une fiche neuve).
+   */
+  private resynchroniserProchaineRevisionFiche(ficheId: number, aujourdHui: Date = new Date()): void {
+    const min = this.db.prepare('SELECT MIN(prochaine_revision) as m FROM flashcards WHERE fiche_id = ?').get(ficheId) as {
+      m: string | null
+    }
+    this.db
+      .prepare('UPDATE fiches SET prochaine_revision = ? WHERE id = ?')
+      .run(min.m ?? versDateISO(aujourdHui), ficheId)
   }
 
   // ---------------------------------------------------------------------
@@ -384,9 +452,9 @@ export class EbbinghDB {
   // ---------------------------------------------------------------------
 
   /**
-   * Enregistre le résultat d'une révision : calcule le nouvel intervalle et la
-   * prochaine date de révision (src/lib/spacedRepetition.ts), met à jour la fiche,
-   * et journalise l'événement dans historique_revisions.
+   * Enregistre le résultat d'une révision au niveau de la FICHE ENTIÈRE : réservé
+   * aux fiches sans flashcards (le résumé seul est noté). Dès qu'une fiche a des
+   * cartes, chacune suit son propre cycle via enregistrerRevisionCarte ci-dessous.
    */
   enregistrerRevision(ficheId: number, difficulte: Difficulte, aujourdHui: Date = new Date()): Fiche {
     const fiche = this.obtenirFiche(ficheId)
@@ -408,7 +476,7 @@ export class EbbinghDB {
         .run(intervalleJours, versDateISO(prochaineRevision), ficheId)
 
       this.db
-        .prepare('INSERT INTO historique_revisions (fiche_id, date, difficulte) VALUES (?, ?, ?)')
+        .prepare('INSERT INTO historique_revisions (fiche_id, flashcard_id, date, difficulte) VALUES (?, NULL, ?, ?)')
         .run(ficheId, aujourdHui.toISOString(), difficulte)
 
       this.ajouterXp(xpPourDifficulte(difficulte), aujourdHui)
@@ -416,6 +484,53 @@ export class EbbinghDB {
     maj()
 
     return this.obtenirFiche(ficheId)!
+  }
+
+  /**
+   * Enregistre le résultat d'une révision pour UNE SEULE CARTE : chaque flashcard a
+   * son propre intervalle, indépendant des autres cartes de la fiche (répétition
+   * espacée classique façon Anki, plutôt que noter la fiche entière d'un bloc).
+   * Met à jour la carte, journalise, attribue l'XP, puis resynchronise la date de
+   * prochaine révision de la fiche parente (= la plus proche échéance de ses cartes).
+   */
+  enregistrerRevisionCarte(
+    flashcardId: number,
+    difficulte: Difficulte,
+    aujourdHui: Date = new Date()
+  ): { flashcard: Flashcard; fiche: Fiche } {
+    const carte = this.db.prepare('SELECT * FROM flashcards WHERE id = ?').get(flashcardId) as Flashcard | undefined
+    if (!carte) throw new Error(`Flashcard introuvable: ${flashcardId}`)
+
+    const { intervalleJours, prochaineRevision } = calculerProchaineRevision(
+      carte.intervalle_actuel,
+      difficulte,
+      aujourdHui
+    )
+
+    const maj = this.db.transaction(() => {
+      this.db
+        .prepare(`
+          UPDATE flashcards
+          SET intervalle_actuel = ?, prochaine_revision = ?, nb_revisions = nb_revisions + 1
+          WHERE id = ?
+        `)
+        .run(intervalleJours, versDateISO(prochaineRevision), flashcardId)
+
+      this.db
+        .prepare('INSERT INTO historique_revisions (fiche_id, flashcard_id, date, difficulte) VALUES (?, ?, ?, ?)')
+        .run(carte.fiche_id, flashcardId, aujourdHui.toISOString(), difficulte)
+
+      this.db.prepare('UPDATE fiches SET nb_revisions = nb_revisions + 1 WHERE id = ?').run(carte.fiche_id)
+
+      this.ajouterXp(xpPourDifficulte(difficulte), aujourdHui)
+      this.resynchroniserProchaineRevisionFiche(carte.fiche_id, aujourdHui)
+    })
+    maj()
+
+    return {
+      flashcard: this.db.prepare('SELECT * FROM flashcards WHERE id = ?').get(flashcardId) as Flashcard,
+      fiche: this.obtenirFiche(carte.fiche_id)!
+    }
   }
 
   historiqueFiche(ficheId: number): HistoriqueEntree[] {

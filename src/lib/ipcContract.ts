@@ -31,6 +31,7 @@ export const IPC = {
   flashcardsUpdate: 'flashcards:update',
   flashcardsDelete: 'flashcards:delete',
   revisionsRecord: 'revisions:record',
+  revisionsRecordCard: 'revisions:record-card',
   revisionsHistory: 'revisions:history',
   attachmentsChoisirEtAjouter: 'attachments:choisir-et-ajouter',
   attachmentsList: 'attachments:list',
@@ -68,7 +69,10 @@ export interface EbbinghApi {
     delete(id: number): Promise<void>
   }
   revisions: {
+    /** Fiches SANS flashcards uniquement (le résumé seul est noté) — voir recordCard sinon. */
     record(ficheId: number, difficulte: Difficulte): Promise<Fiche>
+    /** Note une carte précise ; chaque flashcard suit son propre cycle de répétition espacée. */
+    recordCard(flashcardId: number, difficulte: Difficulte): Promise<{ flashcard: Flashcard; fiche: Fiche }>
     history(ficheId: number): Promise<HistoriqueEntree[]>
   }
   attachments: {

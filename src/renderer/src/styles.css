@@ -911,6 +911,36 @@ h3 {
   cursor: default;
 }
 
+.carte-revision-notee {
+  transition: border-color 200ms ease, box-shadow 200ms ease;
+}
+
+.carte-revision-notee-dur {
+  border-color: var(--couleur-retard);
+  box-shadow: 0 0 0 3px var(--couleur-danger-douce);
+}
+
+.carte-revision-notee-moyen {
+  border-color: var(--couleur-a-jour);
+  box-shadow: 0 0 0 3px var(--couleur-accent-douce);
+}
+
+.carte-revision-notee-facile {
+  border-color: var(--couleur-a-venir);
+  box-shadow: 0 0 0 3px var(--couleur-a-venir-douce);
+}
+
+.boutons-difficulte-carte {
+  margin-top: 14px;
+}
+
+.celebration-detail-cartes {
+  margin: -6px 0 0;
+  font-size: 0.85rem;
+  color: var(--couleur-texte-discret);
+  max-width: 340px;
+}
+
 .carte-revision-question {
   font-size: 1.3rem;
   font-weight: 600;
