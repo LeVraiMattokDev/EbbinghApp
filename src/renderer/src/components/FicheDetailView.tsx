@@ -1,0 +1,100 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import type { Fiche, Flashcard } from '@lib/db'
+import { api } from '../api'
+
+interface Props {
+  ficheId: number
+  onReviser: (ficheId: number) => void
+  onRetour: () => void
+}
+
+export default function FicheDetailView({ ficheId, onReviser, onRetour }: Props): JSX.Element {
+  const [fiche, setFiche] = useState<Fiche | null | undefined>(null)
+  const [flashcards, setFlashcards] = useState<Flashcard[]>([])
+  const [question, setQuestion] = useState('')
+  const [reponse, setReponse] = useState('')
+
+  async function recharger(): Promise<void> {
+    const [f, cartes] = await Promise.all([api.fiches.get(ficheId), api.flashcards.list(ficheId)])
+    setFiche(f ?? undefined)
+    setFlashcards(cartes)
+  }
+
+  useEffect(() => {
+    void recharger()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ficheId])
+
+  async function ajouterFlashcard(e: FormEvent): Promise<void> {
+    e.preventDefault()
+    if (!question.trim() || !reponse.trim()) return
+    await api.flashcards.create(ficheId, question.trim(), reponse.trim())
+    setQuestion('')
+    setReponse('')
+    await recharger()
+  }
+
+  async function supprimerFlashcard(id: number): Promise<void> {
+    await api.flashcards.delete(id)
+    await recharger()
+  }
+
+  if (fiche === null) return <p className="etat-vide">Chargement…</p>
+  if (fiche === undefined) return <p className="etat-vide">Fiche introuvable.</p>
+
+  return (
+    <div className="detail-fiche">
+      <button className="btn btn-discret" onClick={onRetour}>
+        ← Retour
+      </button>
+
+      <div className="detail-fiche-entete">
+        <h2>{fiche.titre}</h2>
+        <button className="btn btn-primaire" onClick={() => onReviser(fiche.id)}>
+          Réviser cette fiche
+        </button>
+      </div>
+      <p className="carte-fiche-meta">
+        {fiche.cours || 'Sans cours'} {fiche.pages && `· p. ${fiche.pages}`} · {fiche.nb_revisions} révision(s)
+      </p>
+
+      {fiche.resume && (
+        <div className="bloc-resume">
+          <h3>Résumé</h3>
+          <p>{fiche.resume}</p>
+        </div>
+      )}
+
+      <div className="bloc-flashcards">
+        <h3>Flashcards ({flashcards.length})</h3>
+        {flashcards.map((carte) => (
+          <div className="flashcard-item" key={carte.id}>
+            <div>
+              <p className="flashcard-item-question">{carte.question}</p>
+              <p className="flashcard-item-reponse">{carte.reponse}</p>
+            </div>
+            <button className="btn btn-danger btn-petit" onClick={() => void supprimerFlashcard(carte.id)}>
+              Supprimer
+            </button>
+          </div>
+        ))}
+
+        <form className="formulaire-flashcard" onSubmit={(e) => void ajouterFlashcard(e)}>
+          <input
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            placeholder="Question"
+          />
+          <input
+            value={reponse}
+            onChange={(e) => setReponse(e.target.value)}
+            placeholder="Réponse"
+          />
+          <button className="btn btn-secondaire" type="submit">
+            + Ajouter
+          </button>
+        </form>
+      </div>
+    </div>
+  )
+}

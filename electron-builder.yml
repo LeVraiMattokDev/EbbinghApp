@@ -1,0 +1,39 @@
+appId: ch.mattok.ebbinghapp
+productName: EbbinghApp
+copyright: Copyright © 2026 ${author}
+
+directories:
+  output: dist
+  buildResources: build
+
+files:
+  - out/**/*
+  - package.json
+
+asarUnpack:
+  - '**/*.node'
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.png
+  artifactName: ${productName}-${version}-Setup.${ext}
+  # Désactivé : la signature/édition de ressources de l'exe nécessite le package
+  # winCodeSign, dont l'extraction échoue sous Windows sans le mode développeur
+  # activé (symlinks macOS internes au 7z, sans rapport avec la signature elle-même).
+  # L'icône de la fenêtre/barre des tâches à l'exécution reste correcte (chargée en
+  # base64 au runtime, cf. src/main/icon.ts) ; seule l'icône statique du .exe/raccourcis
+  # reste celle d'Electron par défaut.
+  signAndEditExecutable: false
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: EbbinghApp
+
+npmRebuild: false
