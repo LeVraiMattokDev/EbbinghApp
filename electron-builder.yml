@@ -13,19 +13,22 @@ files:
 asarUnpack:
   - '**/*.node'
 
+# Embarque l'icône (build/icon.ico) dans l'exe packagé via rcedit directement,
+# en contournant l'étape équivalente d'electron-builder (`signAndEditExecutable`)
+# qui dépend du package winCodeSign — voir scripts/afterPack.cjs pour le détail.
+afterPack: scripts/afterPack.cjs
+
 win:
   target:
     - target: nsis
       arch:
         - x64
-  icon: build/icon.png
+  icon: build/icon.ico
   artifactName: ${productName}-${version}-Setup.${ext}
-  # Désactivé : la signature/édition de ressources de l'exe nécessite le package
-  # winCodeSign, dont l'extraction échoue sous Windows sans le mode développeur
-  # activé (symlinks macOS internes au 7z, sans rapport avec la signature elle-même).
-  # L'icône de la fenêtre/barre des tâches à l'exécution reste correcte (chargée en
-  # base64 au runtime, cf. src/main/icon.ts) ; seule l'icône statique du .exe/raccourcis
-  # reste celle d'Electron par défaut.
+  # Désactivé : la signature/édition de ressources intégrée d'electron-builder
+  # nécessite le package winCodeSign, dont l'extraction échoue sous Windows sans le
+  # mode développeur activé (symlinks macOS internes au 7z, sans rapport avec la
+  # signature elle-même). L'icône est embarquée à la place via afterPack ci-dessus.
   signAndEditExecutable: false
 
 nsis:
