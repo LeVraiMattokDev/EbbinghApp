@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import type { Fiche, Flashcard } from '@lib/db'
 import { api } from '../api'
+import AttachmentsSection from './AttachmentsSection'
+import ImportJsonModal from './ImportJsonModal'
 
 interface Props {
   ficheId: number
@@ -13,6 +15,7 @@ export default function FicheDetailView({ ficheId, onReviser, onRetour }: Props)
   const [flashcards, setFlashcards] = useState<Flashcard[]>([])
   const [question, setQuestion] = useState('')
   const [reponse, setReponse] = useState('')
+  const [modaleImportOuverte, setModaleImportOuverte] = useState(false)
 
   async function recharger(): Promise<void> {
     const [f, cartes] = await Promise.all([api.fiches.get(ficheId), api.flashcards.list(ficheId)])
@@ -36,6 +39,12 @@ export default function FicheDetailView({ ficheId, onReviser, onRetour }: Props)
 
   async function supprimerFlashcard(id: number): Promise<void> {
     await api.flashcards.delete(id)
+    await recharger()
+  }
+
+  async function importerFlashcards(cartes: { question: string; reponse: string }[]): Promise<void> {
+    await api.flashcards.createMany(ficheId, cartes)
+    setModaleImportOuverte(false)
     await recharger()
   }
 
@@ -66,7 +75,12 @@ export default function FicheDetailView({ ficheId, onReviser, onRetour }: Props)
       )}
 
       <div className="bloc-flashcards">
-        <h3>Flashcards ({flashcards.length})</h3>
+        <div className="bloc-flashcards-entete">
+          <h3>Flashcards ({flashcards.length})</h3>
+          <button className="btn btn-secondaire" onClick={() => setModaleImportOuverte(true)}>
+            Importer via IA
+          </button>
+        </div>
         {flashcards.map((carte) => (
           <div className="flashcard-item" key={carte.id}>
             <div>
@@ -95,6 +109,16 @@ export default function FicheDetailView({ ficheId, onReviser, onRetour }: Props)
           </button>
         </form>
       </div>
+
+      <AttachmentsSection ficheId={ficheId} />
+
+      {modaleImportOuverte && (
+        <ImportJsonModal
+          ficheTitre={fiche.titre}
+          onFermer={() => setModaleImportOuverte(false)}
+          onImporter={importerFlashcards}
+        />
+      )}
     </div>
   )
 }
