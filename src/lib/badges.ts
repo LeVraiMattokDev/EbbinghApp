@@ -4,7 +4,15 @@
  * le recalculer à l'affichage évite d'avoir un état persistant à maintenir.
  */
 
-export type CategorieBadge = 'serie' | 'niveau' | 'xp'
+export type CategorieBadge = 'serie' | 'niveau' | 'xp' | 'combo'
+
+/** Une seule dimension du profil, utilisée soit comme seuil simple, soit comme brique d'un badge combo. */
+type Dimension = 'serie' | 'niveau' | 'xp'
+
+interface ConditionCombo {
+  dimension: Dimension
+  seuil: number
+}
 
 export interface Badge {
   id: string
@@ -13,11 +21,16 @@ export interface Badge {
   icone: string
   categorie: CategorieBadge
   seuil: number
+  /**
+   * Réservé aux badges de catégorie 'combo' : plusieurs conditions à remplir EN MÊME TEMPS
+   * (pas juste l'une après l'autre au fil du temps). Absent pour les badges à seuil unique.
+   */
+  conditions?: ConditionCombo[]
 }
 
 export interface BadgeEvalue extends Badge {
   obtenu: boolean
-  /** Avancement vers le seuil, de 0 à 1 (1 dès que le badge est obtenu). */
+  /** Avancement vers le seuil, de 0 à 1 (1 dès que le badge est obtenu). Pour un combo, avancement de la condition la plus en retard. */
   progression: number
   valeurActuelle: number
 }
@@ -30,9 +43,11 @@ export interface ProfilBadges {
 }
 
 export const BADGES: Badge[] = [
+  // Séries — thème végétal/feu qui grandit. Volontairement limité à 3 paliers (3, 7, 30 jours) :
+  // un 4e palier proche des autres donnait la sensation d'empiler des variantes du même succès.
   {
     id: 'serie-3',
-    libelle: 'En rythme',
+    libelle: 'Première pousse',
     description: '3 jours de révision consécutifs',
     icone: '🌱',
     categorie: 'serie',
@@ -40,7 +55,7 @@ export const BADGES: Badge[] = [
   },
   {
     id: 'serie-7',
-    libelle: 'Régulier',
+    libelle: 'Flamme vive',
     description: '7 jours de révision consécutifs',
     icone: '🔥',
     categorie: 'serie',
@@ -48,67 +63,82 @@ export const BADGES: Badge[] = [
   },
   {
     id: 'serie-30',
-    libelle: 'Discipliné',
+    libelle: 'Racines profondes',
     description: '30 jours de révision consécutifs',
-    icone: '🛡️',
+    icone: '🌳',
     categorie: 'serie',
     seuil: 30
   },
-  {
-    id: 'serie-100',
-    libelle: 'Inarrêtable',
-    description: '100 jours de révision consécutifs',
-    icone: '💎',
-    categorie: 'serie',
-    seuil: 100
-  },
+
+  // Niveaux — thème ascension/exploration, pour ne pas ressembler aux badges de série.
   {
     id: 'niveau-3',
-    libelle: 'Bien lancé',
+    libelle: 'Premiers pas',
     description: 'Atteindre le niveau 3',
-    icone: '🚀',
+    icone: '🥾',
     categorie: 'niveau',
     seuil: 3
   },
   {
-    id: 'niveau-5',
-    libelle: 'Studieux',
-    description: 'Atteindre le niveau 5',
-    icone: '📘',
-    categorie: 'niveau',
-    seuil: 5
-  },
-  {
     id: 'niveau-10',
-    libelle: 'Expert',
+    libelle: 'Point de vue',
     description: 'Atteindre le niveau 10',
-    icone: '🎓',
+    icone: '🏔️',
     categorie: 'niveau',
     seuil: 10
   },
   {
     id: 'niveau-25',
-    libelle: 'Mémoire d’acier',
+    libelle: 'Sommet conquis',
     description: 'Atteindre le niveau 25',
-    icone: '🧠',
+    icone: '🚩',
     categorie: 'niveau',
     seuil: 25
   },
+
+  // XP — thème trésor/accumulation.
   {
     id: 'xp-500',
-    libelle: 'Persévérant',
+    libelle: 'Bourse bien garnie',
     description: 'Cumuler 500 XP',
-    icone: '⛰️',
+    icone: '💰',
     categorie: 'xp',
     seuil: 500
   },
   {
     id: 'xp-2000',
-    libelle: 'Marathonien',
+    libelle: 'Trésor de guerre',
     description: 'Cumuler 2000 XP',
-    icone: '🏔️',
+    icone: '👑',
     categorie: 'xp',
     seuil: 2000
+  },
+
+  // Combos — un type de succès à part : récompensent une combinaison d'efforts plutôt qu'un
+  // seul chiffre qui grimpe, pour casser la monotonie des paliers simples sur le long terme.
+  {
+    id: 'combo-elan',
+    libelle: 'Élan constant',
+    description: 'Niveau 5 et série de 7 jours en même temps',
+    icone: '⚡',
+    categorie: 'combo',
+    seuil: 7,
+    conditions: [
+      { dimension: 'niveau', seuil: 5 },
+      { dimension: 'serie', seuil: 7 }
+    ]
+  },
+  {
+    id: 'combo-legende',
+    libelle: 'Légende de la révision',
+    description: '2000 XP et série de 30 jours en même temps',
+    icone: '🌟',
+    categorie: 'combo',
+    seuil: 2000,
+    conditions: [
+      { dimension: 'xp', seuil: 2000 },
+      { dimension: 'serie', seuil: 30 }
+    ]
   }
 ]
 
@@ -116,15 +146,48 @@ export const BADGES: Badge[] = [
  * Les badges de série se basent sur la MEILLEURE série, pas la série en cours :
  * un succès obtenu ne doit pas disparaître le jour où l'utilisateur saute une révision.
  */
-function valeurPour(categorie: CategorieBadge, profil: ProfilBadges): number {
-  if (categorie === 'serie') return Math.max(profil.meilleure_serie, profil.serie_actuelle)
-  if (categorie === 'niveau') return profil.niveau
+function valeurPour(dimension: Dimension, profil: ProfilBadges): number {
+  if (dimension === 'serie') return Math.max(profil.meilleure_serie, profil.serie_actuelle)
+  if (dimension === 'niveau') return profil.niveau
   return profil.xp
+}
+
+/**
+ * Un badge combo n'est obtenu que si TOUTES ses conditions sont vraies pour le même profil.
+ * La progression affichée est celle de la condition la plus en retard (le goulot d'étranglement),
+ * et non une moyenne, pour rester un objectif concret côté affichage.
+ */
+function evaluerConditions(
+  conditions: ConditionCombo[],
+  profil: ProfilBadges
+): { valeurActuelle: number; seuil: number; obtenu: boolean; progression: number } {
+  const evaluations = conditions.map((condition) => {
+    const valeur = valeurPour(condition.dimension, profil)
+    return {
+      valeur,
+      seuil: condition.seuil,
+      progression: Math.min(1, Math.max(0, valeur / condition.seuil))
+    }
+  })
+  const goulot = evaluations.reduce((pire, courant) =>
+    courant.progression < pire.progression ? courant : pire
+  )
+  const obtenu = evaluations.every((e) => e.valeur >= e.seuil)
+  return {
+    valeurActuelle: goulot.valeur,
+    seuil: goulot.seuil,
+    obtenu,
+    progression: obtenu ? 1 : goulot.progression
+  }
 }
 
 export function evaluerBadges(profil: ProfilBadges): BadgeEvalue[] {
   return BADGES.map((badge) => {
-    const valeurActuelle = valeurPour(badge.categorie, profil)
+    if (badge.conditions) {
+      const { valeurActuelle, seuil, obtenu, progression } = evaluerConditions(badge.conditions, profil)
+      return { ...badge, valeurActuelle, seuil, obtenu, progression }
+    }
+    const valeurActuelle = valeurPour(badge.categorie as Dimension, profil)
     const obtenu = valeurActuelle >= badge.seuil
     return {
       ...badge,
