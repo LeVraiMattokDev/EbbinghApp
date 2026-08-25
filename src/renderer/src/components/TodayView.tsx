@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { FicheAvecStatut } from '@lib/db'
 import { api } from '../api'
 import StatusBadge from './StatusBadge'
@@ -10,6 +10,7 @@ interface Props {
 
 export default function TodayView({ refreshKey, onReviser }: Props): JSX.Element {
   const [fiches, setFiches] = useState<FicheAvecStatut[] | null>(null)
+  const [recherche, setRecherche] = useState('')
 
   useEffect(() => {
     let annule = false
@@ -20,6 +21,17 @@ export default function TodayView({ refreshKey, onReviser }: Props): JSX.Element
       annule = true
     }
   }, [refreshKey])
+
+  const fichesFiltrees = useMemo(() => {
+    if (!fiches) return []
+    const rechercheNormalisee = recherche.trim().toLowerCase()
+    if (!rechercheNormalisee) return fiches
+    return fiches.filter(
+      (f) =>
+        f.titre.toLowerCase().includes(rechercheNormalisee) ||
+        (f.cours ?? '').toLowerCase().includes(rechercheNormalisee)
+    )
+  }, [fiches, recherche])
 
   if (fiches === null) return <p className="etat-vide">Chargement…</p>
 
@@ -54,28 +66,46 @@ export default function TodayView({ refreshKey, onReviser }: Props): JSX.Element
         </div>
       </header>
 
-      <div className="liste-fiches">
-        {fiches.map((fiche) => (
-          <div className={`carte-fiche carte-fiche-${fiche.statut}`} key={fiche.id}>
-            <div className="carte-fiche-entete">
-              <h3>{fiche.titre}</h3>
-              <StatusBadge statut={fiche.statut} joursAvantRevision={fiche.joursAvantRevision} />
+      {fiches.length > 5 && (
+        <div className="barre-filtres">
+          <input
+            className="barre-filtres-recherche"
+            type="search"
+            value={recherche}
+            onChange={(e) => setRecherche(e.target.value)}
+            placeholder="Rechercher par titre ou matière…"
+          />
+        </div>
+      )}
+
+      {fichesFiltrees.length === 0 ? (
+        <div className="etat-vide etat-vide-table">
+          <p>Aucune fiche ne correspond à ta recherche.</p>
+        </div>
+      ) : (
+        <div className="liste-fiches">
+          {fichesFiltrees.map((fiche) => (
+            <div className={`carte-fiche carte-fiche-${fiche.statut}`} key={fiche.id}>
+              <div className="carte-fiche-entete">
+                <h3>{fiche.titre}</h3>
+                <StatusBadge statut={fiche.statut} joursAvantRevision={fiche.joursAvantRevision} />
+              </div>
+              <p className="carte-fiche-meta">
+                <span className="puce-meta">{fiche.cours || 'Sans matière'}</span>
+                {fiche.pages && <span className="puce-meta">p. {fiche.pages}</span>}
+                <span className="puce-meta">
+                  {fiche.nb_revisions} révision{fiche.nb_revisions > 1 ? 's' : ''}
+                </span>
+              </p>
+              <div className="carte-fiche-actions">
+                <button className="btn btn-primaire" onClick={() => onReviser(fiche.id)}>
+                  Réviser
+                </button>
+              </div>
             </div>
-            <p className="carte-fiche-meta">
-              <span className="puce-meta">{fiche.cours || 'Sans cours'}</span>
-              {fiche.pages && <span className="puce-meta">p. {fiche.pages}</span>}
-              <span className="puce-meta">
-                {fiche.nb_revisions} révision{fiche.nb_revisions > 1 ? 's' : ''}
-              </span>
-            </p>
-            <div className="carte-fiche-actions">
-              <button className="btn btn-primaire" onClick={() => onReviser(fiche.id)}>
-                Réviser
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

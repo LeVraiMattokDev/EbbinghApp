@@ -10,6 +10,10 @@ interface Props {
   onRetour: () => void
 }
 
+function formaterDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
+}
+
 export default function FicheDetailView({ ficheId, onReviser, onRetour }: Props): JSX.Element {
   const [fiche, setFiche] = useState<Fiche | null | undefined>(null)
   const [flashcards, setFlashcards] = useState<Flashcard[]>([])
@@ -37,7 +41,8 @@ export default function FicheDetailView({ ficheId, onReviser, onRetour }: Props)
     await recharger()
   }
 
-  async function supprimerFlashcard(id: number): Promise<void> {
+  async function supprimerFlashcard(id: number, question: string): Promise<void> {
+    if (!confirm(`Supprimer la flashcard "${question}" ?`)) return
     await api.flashcards.delete(id)
     await recharger()
   }
@@ -64,7 +69,11 @@ export default function FicheDetailView({ ficheId, onReviser, onRetour }: Props)
         </button>
       </div>
       <p className="carte-fiche-meta">
-        {fiche.cours || 'Sans cours'} {fiche.pages && `· p. ${fiche.pages}`} · {fiche.nb_revisions} révision(s)
+        {fiche.cours || 'Sans matière'} {fiche.pages && `· p. ${fiche.pages}`} · {fiche.nb_revisions} révision(s)
+      </p>
+      <p className="carte-fiche-meta detail-fiche-echeance">
+        Prochaine révision : {formaterDate(fiche.prochaine_revision)}
+        {flashcards.length > 0 && ' (échéance de la carte la plus proche, chaque carte a son propre cycle)'}
       </p>
 
       {fiche.resume && (
@@ -87,7 +96,10 @@ export default function FicheDetailView({ ficheId, onReviser, onRetour }: Props)
               <p className="flashcard-item-question">{carte.question}</p>
               <p className="flashcard-item-reponse">{carte.reponse}</p>
             </div>
-            <button className="btn btn-danger btn-petit" onClick={() => void supprimerFlashcard(carte.id)}>
+            <button
+              className="btn btn-danger btn-petit"
+              onClick={() => void supprimerFlashcard(carte.id, carte.question)}
+            >
               Supprimer
             </button>
           </div>

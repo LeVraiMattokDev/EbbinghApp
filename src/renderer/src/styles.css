@@ -2147,3 +2147,67 @@ span.agenda-item-titre {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* Recherche, filtre et tri (retours utilisateurs) */
+
+.barre-filtres {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.barre-filtres-recherche {
+  flex: 1 1 260px;
+  min-width: 200px;
+  font-family: inherit;
+  font-size: 0.95rem;
+  padding: 10px 12px;
+  border-radius: var(--rayon-sm);
+  border: 1px solid var(--couleur-bordure-forte);
+  background: var(--couleur-surface-douce);
+  color: var(--couleur-texte);
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+.barre-filtres-recherche:focus {
+  outline: none;
+  border-color: var(--couleur-primaire);
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+}
+
+.barre-filtres-select {
+  font-family: inherit;
+  font-size: 0.95rem;
+  padding: 10px 12px;
+  border-radius: var(--rayon-sm);
+  border: 1px solid var(--couleur-bordure-forte);
+  background: var(--couleur-surface-douce);
+  color: var(--couleur-texte);
+  cursor: pointer;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+.barre-filtres-select:focus {
+  outline: none;
+  border-color: var(--couleur-primaire);
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+}
+
+.table-fiches-entete-triable {
+  cursor: pointer;
+  user-select: none;
+}
+
+.table-fiches-entete-triable:hover {
+  color: var(--couleur-texte);
+}
+
+.etat-vide-table {
+  padding: 28px 16px;
+}
+
+.detail-fiche-echeance {
+  margin-top: -6px;
+  font-size: 0.85rem;
+}

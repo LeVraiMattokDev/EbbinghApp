@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { api } from '../api'
 
 interface Props {
@@ -12,6 +12,21 @@ export default function CreateFicheView({ onCreee }: Props): JSX.Element {
   const [resume, setResume] = useState('')
   const [enCours, setEnCours] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
+  const [matieresExistantes, setMatieresExistantes] = useState<string[]>([])
+
+  useEffect(() => {
+    let annule = false
+    api.fiches.list().then((res) => {
+      if (annule) return
+      const valeurs = Array.from(new Set(res.map((f) => f.cours).filter((c): c is string => Boolean(c)))).sort(
+        (a, b) => a.localeCompare(b, 'fr')
+      )
+      setMatieresExistantes(valeurs)
+    })
+    return () => {
+      annule = true
+    }
+  }, [])
 
   async function soumettre(e: FormEvent): Promise<void> {
     e.preventDefault()
@@ -44,8 +59,18 @@ export default function CreateFicheView({ onCreee }: Props): JSX.Element {
       </label>
 
       <label className="champ">
-        <span>Cours</span>
-        <input value={cours} onChange={(e) => setCours(e.target.value)} placeholder="Ex: Physique" />
+        <span>Matière</span>
+        <input
+          value={cours}
+          onChange={(e) => setCours(e.target.value)}
+          placeholder="Ex: Physique"
+          list="matieres-existantes"
+        />
+        <datalist id="matieres-existantes">
+          {matieresExistantes.map((m) => (
+            <option key={m} value={m} />
+          ))}
+        </datalist>
       </label>
 
       <label className="champ">
