@@ -3,6 +3,7 @@ import type { Evenement, FicheAvecStatut } from '@lib/db'
 import { api } from '../api'
 import StatusBadge from './StatusBadge'
 import EvenementModal from './EvenementModal'
+import CalendrierMensuel from './CalendrierMensuel'
 
 interface Props {
   refreshKey: number
@@ -14,6 +15,8 @@ interface JourAgenda {
   revisions: FicheAvecStatut[]
   evenements: Evenement[]
 }
+
+type VuePlanning = 'agenda' | 'calendrier'
 
 function versDateISO(date: Date): string {
   const y = date.getFullYear()
@@ -42,6 +45,8 @@ export default function PlanningView({ refreshKey, onOuvrirFiche }: Props): JSX.
   const [evenements, setEvenements] = useState<Evenement[] | null>(null)
   const [modaleOuverte, setModaleOuverte] = useState(false)
   const [evenementEnEdition, setEvenementEnEdition] = useState<Evenement | null>(null)
+  const [dateCreationParDefaut, setDateCreationParDefaut] = useState<string | undefined>(undefined)
+  const [vue, setVue] = useState<VuePlanning>('agenda')
 
   async function recharger(): Promise<void> {
     const [f, e] = await Promise.all([api.fiches.list(), api.evenements.list()])
@@ -62,8 +67,7 @@ export default function PlanningView({ refreshKey, onOuvrirFiche }: Props): JSX.
     return map
   }, [fiches])
 
-  const jours = useMemo(() => {
-    if (!fiches || !evenements) return []
+  const joursParDate = useMemo(() => {
     const map = new Map<string, JourAgenda>()
     function jour(dateISO: string): JourAgenda {
       let j = map.get(dateISO)
@@ -73,10 +77,19 @@ export default function PlanningView({ refreshKey, onOuvrirFiche }: Props): JSX.
       }
       return j
     }
-    fiches.forEach((f) => jour(f.prochaine_revision).revisions.push(f))
-    evenements.forEach((e) => jour(e.date_debut).evenements.push(e))
-    return Array.from(map.values()).sort((a, b) => a.dateISO.localeCompare(b.dateISO))
+    fiches?.forEach((f) => jour(f.prochaine_revision).revisions.push(f))
+    evenements?.forEach((e) => jour(e.date_debut).evenements.push(e))
+    return map
   }, [fiches, evenements])
+
+  const jours = useMemo(
+    () => Array.from(joursParDate.values()).sort((a, b) => a.dateISO.localeCompare(b.dateISO)),
+    [joursParDate]
+  )
+
+  function obtenirJour(dateISO: string): JourAgenda {
+    return joursParDate.get(dateISO) ?? { dateISO, revisions: [], evenements: [] }
+  }
 
   if (fiches === null || evenements === null) return <p className="etat-vide">Chargement…</p>
 
@@ -89,8 +102,9 @@ export default function PlanningView({ refreshKey, onOuvrirFiche }: Props): JSX.
   }
   const joursAVenir = jours.filter((j) => j.dateISO > todayISO)
 
-  function ouvrirCreation(): void {
+  function ouvrirCreation(dateISO?: string): void {
     setEvenementEnEdition(null)
+    setDateCreationParDefaut(dateISO)
     setModaleOuverte(true)
   }
 
@@ -108,6 +122,7 @@ export default function PlanningView({ refreshKey, onOuvrirFiche }: Props): JSX.
   async function apresEnregistrement(): Promise<void> {
     setModaleOuverte(false)
     setEvenementEnEdition(null)
+    setDateCreationParDefaut(undefined)
     await recharger()
   }
 
@@ -164,16 +179,48 @@ export default function PlanningView({ refreshKey, onOuvrirFiche }: Props): JSX.
     <div className="planning">
       <div className="planning-entete">
         <h2>Planning</h2>
-        <button className="btn btn-primaire" onClick={ouvrirCreation}>
-          + Nouvel événement
-        </button>
+        <div className="planning-entete-actions">
+          <div className="planning-onglets" role="tablist" aria-label="Mode d'affichage du planning">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={vue === 'agenda'}
+              className={`planning-onglet ${vue === 'agenda' ? 'planning-onglet-actif' : ''}`}
+              onClick={() => setVue('agenda')}
+            >
+              Vue agenda
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={vue === 'calendrier'}
+              className={`planning-onglet ${vue === 'calendrier' ? 'planning-onglet-actif' : ''}`}
+              onClick={() => setVue('calendrier')}
+            >
+              Vue calendrier
+            </button>
+          </div>
+          <button className="btn btn-primaire" onClick={() => ouvrirCreation()}>
+            + Nouvel événement
+          </button>
+        </div>
       </div>
 
-      {totalElements === 0 ? (
+      {totalElements === 0 && vue === 'agenda' ? (
         <div className="etat-vide">
           <p>Rien de prévu pour l'instant.</p>
           <p className="etat-vide-sous-texte">Ajoute un événement, ou crée des fiches à réviser.</p>
         </div>
+      ) : vue === 'calendrier' ? (
+        <CalendrierMensuel
+          todayISO={todayISO}
+          obtenirJour={obtenirJour}
+          ficheParId={ficheParId}
+          onOuvrirFiche={onOuvrirFiche}
+          onOuvrirEdition={ouvrirEdition}
+          onSupprimer={supprimer}
+          onCreerEvenement={ouvrirCreation}
+        />
       ) : (
         <div className="planning-corps">
           {joursEnRetard.length > 0 && (
@@ -201,9 +248,11 @@ export default function PlanningView({ refreshKey, onOuvrirFiche }: Props): JSX.
         <EvenementModal
           evenement={evenementEnEdition ?? undefined}
           fiches={fiches}
+          dateParDefaut={dateCreationParDefaut}
           onFermer={() => {
             setModaleOuverte(false)
             setEvenementEnEdition(null)
+            setDateCreationParDefaut(undefined)
           }}
           onEnregistre={() => void apresEnregistrement()}
         />
