@@ -22,7 +22,12 @@ export function createTray(onQuit: () => void): Tray {
     },
     {
       label: 'Vérifier les révisions du jour',
-      click: () => void checkFichesDuesEtNotifier()
+      // forcer : l'utilisateur a cliqué explicitement, il attend une notification même si
+      // la liste des fiches dues est identique à celle de la dernière vérification.
+      click: () =>
+        void checkFichesDuesEtNotifier(true).catch((err) => {
+          console.error('Vérification manuelle des révisions : échec', err)
+        })
     },
     { type: 'separator' },
     {

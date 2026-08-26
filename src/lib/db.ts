@@ -142,10 +142,6 @@ export class EbbinghDB {
     }
     if (!nomsFlashcards.has('prochaine_revision')) {
       this.db.exec("ALTER TABLE flashcards ADD COLUMN prochaine_revision TEXT NOT NULL DEFAULT ''")
-      // Cartes existantes créées avant la migration : due dès aujourd'hui, comme une carte neuve.
-      this.db
-        .prepare("UPDATE flashcards SET prochaine_revision = ? WHERE prochaine_revision = ''")
-        .run(versDateISO(aujourdHui))
     }
     if (!nomsFlashcards.has('nb_revisions')) {
       this.db.exec('ALTER TABLE flashcards ADD COLUMN nb_revisions INTEGER NOT NULL DEFAULT 0')
@@ -157,6 +153,17 @@ export class EbbinghDB {
         'ALTER TABLE historique_revisions ADD COLUMN flashcard_id INTEGER REFERENCES flashcards(id) ON DELETE CASCADE'
       )
     }
+
+    // Rattrapage des dates vides, exécuté à CHAQUE ouverture et non pas seulement dans la
+    // branche qui vient d'ajouter la colonne : si l'app s'est arrêtée entre l'ALTER TABLE et
+    // le rattrapage, la colonne existait déjà au lancement suivant et les lignes restaient à
+    // '' pour toujours. Une date vide se propage ensuite à la fiche (MIN des cartes) puis à
+    // l'affichage, où depuisDateISO('') donne une date invalide (« dans NaN jours »).
+    const dateISO = versDateISO(aujourdHui)
+    this.db.prepare("UPDATE flashcards SET prochaine_revision = ? WHERE prochaine_revision = ''").run(dateISO)
+    this.db
+      .prepare("UPDATE fiches SET prochaine_revision = ? WHERE prochaine_revision = '' OR prochaine_revision IS NULL")
+      .run(dateISO)
   }
 
   close(): void {
@@ -260,14 +267,20 @@ export class EbbinghDB {
   // ---------------------------------------------------------------------
 
   ajouterFlashcard(ficheId: number, question: string, reponse: string, aujourdHui: Date = new Date()): Flashcard {
-    const result = this.db
-      .prepare(`
-        INSERT INTO flashcards (fiche_id, question, reponse, intervalle_actuel, prochaine_revision, nb_revisions)
-        VALUES (?, ?, ?, 0, ?, 0)
-      `)
-      .run(ficheId, question, reponse, versDateISO(aujourdHui))
-    this.resynchroniserProchaineRevisionFiche(ficheId)
-    return this.db.prepare('SELECT * FROM flashcards WHERE id = ?').get(result.lastInsertRowid) as Flashcard
+    // Insertion + resynchronisation de la fiche parente dans une seule transaction : sinon un
+    // échec entre les deux laisse la fiche sur une échéance qui ne correspond plus à ses cartes.
+    const inserer = this.db.transaction((): number => {
+      const result = this.db
+        .prepare(`
+          INSERT INTO flashcards (fiche_id, question, reponse, intervalle_actuel, prochaine_revision, nb_revisions)
+          VALUES (?, ?, ?, 0, ?, 0)
+        `)
+        .run(ficheId, question, reponse, versDateISO(aujourdHui))
+      this.resynchroniserProchaineRevisionFiche(ficheId, aujourdHui)
+      return Number(result.lastInsertRowid)
+    })
+    const id = inserer()
+    return this.db.prepare('SELECT * FROM flashcards WHERE id = ?').get(id) as Flashcard
   }
 
   listerFlashcards(ficheId: number): Flashcard[] {
@@ -281,11 +294,14 @@ export class EbbinghDB {
   }
 
   supprimerFlashcard(id: number, aujourdHui: Date = new Date()): void {
-    const carte = this.db.prepare('SELECT fiche_id FROM flashcards WHERE id = ?').get(id) as
-      | { fiche_id: number }
-      | undefined
-    this.db.prepare('DELETE FROM flashcards WHERE id = ?').run(id)
-    if (carte) this.resynchroniserProchaineRevisionFiche(carte.fiche_id, aujourdHui)
+    const supprimer = this.db.transaction((): void => {
+      const carte = this.db.prepare('SELECT fiche_id FROM flashcards WHERE id = ?').get(id) as
+        | { fiche_id: number }
+        | undefined
+      this.db.prepare('DELETE FROM flashcards WHERE id = ?').run(id)
+      if (carte) this.resynchroniserProchaineRevisionFiche(carte.fiche_id, aujourdHui)
+    })
+    supprimer()
   }
 
   /** Insertion en masse (import JSON généré par une IA, cf. src/renderer/src/components/ImportJsonModal.tsx). */
@@ -294,6 +310,10 @@ export class EbbinghDB {
     cartes: { question: string; reponse: string }[],
     aujourdHui: Date = new Date()
   ): Flashcard[] {
+    // Import vide (JSON sans carte exploitable) : ne rien faire du tout, en particulier ne pas
+    // resynchroniser la fiche — cela ramènerait à tort une fiche sans carte à "due aujourd'hui".
+    if (cartes.length === 0) return this.listerFlashcards(ficheId)
+
     const dateISO = versDateISO(aujourdHui)
     const inserer = this.db.transaction((liste: { question: string; reponse: string }[]) => {
       const stmt = this.db.prepare(`
@@ -301,9 +321,9 @@ export class EbbinghDB {
         VALUES (?, ?, ?, 0, ?, 0)
       `)
       for (const carte of liste) stmt.run(ficheId, carte.question, carte.reponse, dateISO)
+      this.resynchroniserProchaineRevisionFiche(ficheId, aujourdHui)
     })
     inserer(cartes)
-    this.resynchroniserProchaineRevisionFiche(ficheId, aujourdHui)
     return this.listerFlashcards(ficheId)
   }
 
@@ -313,7 +333,11 @@ export class EbbinghDB {
    * Une fiche redevenue sans carte retombe "due aujourd'hui" (comme une fiche neuve).
    */
   private resynchroniserProchaineRevisionFiche(ficheId: number, aujourdHui: Date = new Date()): void {
-    const min = this.db.prepare('SELECT MIN(prochaine_revision) as m FROM flashcards WHERE fiche_id = ?').get(ficheId) as {
+    // NULLIF : une carte dont la date serait vide (base héritée d'une version antérieure, cf.
+    // migrer()) ne doit pas gagner le MIN et propager une date invalide à la fiche.
+    const min = this.db
+      .prepare("SELECT MIN(NULLIF(prochaine_revision, '')) as m FROM flashcards WHERE fiche_id = ?")
+      .get(ficheId) as {
       m: string | null
     }
     this.db
@@ -471,6 +495,17 @@ export class EbbinghDB {
   // ---------------------------------------------------------------------
 
   obtenirProfil(): Profil {
+    const profil = this.db.prepare('SELECT * FROM profil WHERE id = 1').get() as Profil | undefined
+    if (profil) return profil
+    // La ligne unique du profil a disparu (base restaurée partiellement, éditée à la main…) :
+    // la recréer plutôt que de renvoyer undefined, qui ferait planter tous les appels lisant
+    // profil.xp / profil.niveau (widget de progression, fin de révision, succès).
+    this.db
+      .prepare(`
+        INSERT OR IGNORE INTO profil (id, xp, niveau, serie_actuelle, meilleure_serie, derniere_activite)
+        VALUES (1, 0, 1, 0, 0, NULL)
+      `)
+      .run()
     return this.db.prepare('SELECT * FROM profil WHERE id = 1').get() as Profil
   }
 

@@ -5,6 +5,7 @@ import { progressionNiveau, XP_PAR_DIFFICULTE, xpRequisPourNiveau } from '@lib/g
 import { badgesDebloquesEntre, type BadgeEvalue } from '@lib/badges'
 import { api } from '../api'
 import { formaterDateLongue, formaterEcheanceRelative } from '../dates'
+import { messageErreur } from '../erreurs'
 import { AnneauNiveau, Flamme } from './ProgressionWidget'
 import IconeBadge from './IconeBadge'
 
@@ -18,7 +19,7 @@ interface Props {
 
 // 'carte' = fiche avec flashcards : chaque carte est notée individuellement, tour à tour.
 // 'difficulte-fiche' = fiche sans flashcards (résumé seul) : une seule note pour toute la fiche.
-type Phase = 'chargement' | 'resume' | 'carte' | 'difficulte-fiche' | 'termine'
+type Phase = 'chargement' | 'introuvable' | 'resume' | 'carte' | 'difficulte-fiche' | 'termine'
 
 interface Recompense {
   profilAvant: Profil
@@ -74,24 +75,37 @@ export default function ReviewView({
   const [largeurBarre, setLargeurBarre] = useState(0)
   const [ficheSuivante, setFicheSuivante] = useState<FicheAvecStatut | null>(null)
   const enchainementRef = useRef<ReturnType<typeof setTimeout>>()
+  const estMonteRef = useRef(true)
 
   const cartesDues = toutesLesCartes.filter((carte) => estDue(carte.prochaine_revision))
   // Révision anticipée : l'utilisateur a demandé à revoir des cartes qui n'étaient pas dues.
   const enAvance = cartesSession.length > cartesDues.length
 
   useEffect(() => {
+    estMonteRef.current = true
+    return () => {
+      estMonteRef.current = false
+    }
+  }, [])
+
+  useEffect(() => {
     let annule = false
+    setErreurNotation(null)
+    setPhase('chargement')
     Promise.all([api.fiches.get(ficheId), api.flashcards.list(ficheId)])
       .then(([f, cartes]) => {
         if (annule) return
         setFiche(f)
         setToutesLesCartes(cartes)
-        setPhase('resume')
+        // Fiche supprimée entre-temps (autre onglet, notification cliquée sur une fiche
+        // effacée) : sans cette branche, `phase` passait à 'resume' mais le rendu retombait
+        // sur `!fiche` et la vue restait bloquée sur « Chargement… » indéfiniment.
+        setPhase(f ? 'resume' : 'introuvable')
       })
-      .catch(() => {
-        // L'échec est déjà signalé par le bandeau d'erreur global (cf. api.ts) ; on
-        // sort du "Chargement…" pour ne pas laisser l'écran bloqué.
-        if (!annule) setPhase('resume')
+      .catch((err) => {
+        if (annule) return
+        setErreurNotation(messageErreur(err))
+        setPhase('introuvable')
       })
     return () => {
       annule = true
@@ -120,8 +134,11 @@ export default function ReviewView({
       // L'état du profil AVANT la session sert à calculer l'XP gagné et les succès
       // débloqués à la fin : sans lui, l'écran de fin serait faux.
       profil = await api.profil.get()
-    } catch {
-      setErreurNotation("La session n'a pas pu démarrer. Réessaie dans un instant.")
+    } catch (err) {
+      // La lecture du profil n'est qu'un point de comparaison pour l'écran de fin : elle ne
+      // doit pas empêcher de réviser (l'ancienne version rejetait sans rien afficher et le
+      // bouton « Commencer » restait sans effet).
+      setErreurNotation(messageErreur(err))
       return
     }
     setErreurNotation(null)
@@ -139,15 +156,18 @@ export default function ReviewView({
   }, [])
 
   function terminerSession(profilFinal: Profil, decompteFinal: Decompte): void {
-    if (!profilAvant) return
+    // Repli sur le profil final si le profil de départ manque : mieux vaut un écran de fin
+    // sans gain affiché qu'une session bloquée sur la dernière carte, ce que faisait le
+    // `if (!profilAvant) return` précédent.
+    const reference = profilAvant ?? profilFinal
     setDecompte(decompteFinal)
     setRecompense({
-      profilAvant,
+      profilAvant: reference,
       profilApres: profilFinal,
-      xpGagne: profilFinal.xp - profilAvant.xp,
-      monteeDeNiveau: profilFinal.niveau > profilAvant.niveau,
-      serieProlongee: profilFinal.serie_actuelle > profilAvant.serie_actuelle,
-      nouveauxBadges: badgesDebloquesEntre(profilAvant, profilFinal)
+      xpGagne: profilFinal.xp - reference.xp,
+      monteeDeNiveau: profilFinal.niveau > reference.niveau,
+      serieProlongee: profilFinal.serie_actuelle > reference.serie_actuelle,
+      nouveauxBadges: badgesDebloquesEntre(reference, profilFinal)
     })
     setPhase('termine')
     onRevisionEnregistree?.()
@@ -176,6 +196,9 @@ export default function ReviewView({
         await new Promise((resolve) => {
           enchainementRef.current = setTimeout(resolve, 380)
         })
+        // L'utilisateur a pu quitter la révision pendant cette pause : ne pas relancer un rendu
+        // sur un composant démonté.
+        if (!estMonteRef.current) return
 
         if (derniereCarte) {
           terminerSession(profilApres, decompteMaj)
@@ -184,13 +207,14 @@ export default function ReviewView({
           setReponseRevelee(false)
           setDerniereNote(null)
         }
-      } catch {
+      } catch (err) {
+        console.error("Échec de l'enregistrement de la révision de la carte :", err)
         // La note affichée sur la carte ne correspond à rien d'enregistré : revenir à
         // l'état "réponse révélée" pour laisser l'utilisateur réessayer.
         setDerniereNote(null)
-        setErreurNotation("Cette note n'a pas pu être enregistrée. Réessaie dans un instant.")
+        setErreurNotation(`Note non enregistrée : ${messageErreur(err)}`)
       } finally {
-        setEnregistrementEnCours(false)
+        if (estMonteRef.current) setEnregistrementEnCours(false)
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -207,10 +231,14 @@ export default function ReviewView({
         const profilApres = await api.profil.get()
         setFicheApresRevision(majoree)
         terminerSession(profilApres, { ...DECOMPTE_VIDE, [difficulte]: 1 })
-      } catch {
-        setErreurNotation("Cette note n'a pas pu être enregistrée. Réessaie dans un instant.")
+      } catch (err) {
+        // Symétrique de noterCarte : sans ce catch, un échec (fiche supprimée entre-temps,
+        // flashcards ajoutées depuis une autre vue) rejetait sans rien afficher et l'écran
+        // restait figé sur les trois boutons de difficulté.
+        console.error("Échec de l'enregistrement de la révision de la fiche :", err)
+        setErreurNotation(`Note non enregistrée : ${messageErreur(err)}`)
       } finally {
-        setEnregistrementEnCours(false)
+        if (estMonteRef.current) setEnregistrementEnCours(false)
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -254,8 +282,19 @@ export default function ReviewView({
     return () => document.removeEventListener('keydown', surTouche)
   }, [phase, reponseRevelee, derniereNote, noterCarte, noterFiche, onTermine])
 
-  if (phase === 'chargement') return <p className="etat-vide">Chargement…</p>
-  if (!fiche) return <p className="etat-vide">Fiche introuvable.</p>
+  if (phase === 'introuvable') {
+    return (
+      <div className="etat-vide">
+        <p>{erreurNotation ? 'Impossible de charger cette fiche.' : 'Cette fiche n’existe plus.'}</p>
+        {erreurNotation && <p className="message-erreur">{erreurNotation}</p>}
+        <button className="btn btn-primaire" onClick={onTermine}>
+          Retour
+        </button>
+      </div>
+    )
+  }
+
+  if (phase === 'chargement' || !fiche) return <p className="etat-vide">Chargement…</p>
 
   const totalEtapes = Math.max(cartesSession.length, 1) + 1
   const etapeCourante =

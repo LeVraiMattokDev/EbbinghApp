@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FicheAvecStatut } from '@lib/db'
 import { api } from '../api'
+import { messageErreur } from '../erreurs'
 import StatusBadge from './StatusBadge'
 import { IconeToutEstAJour } from './IconesEtatVide'
 
@@ -11,19 +12,20 @@ interface Props {
 
 export default function TodayView({ refreshKey, onReviser }: Props): JSX.Element {
   const [fiches, setFiches] = useState<FicheAvecStatut[] | null>(null)
+  const [erreur, setErreur] = useState<string | null>(null)
   const [recherche, setRecherche] = useState('')
 
   useEffect(() => {
     let annule = false
+    setErreur(null)
     api.fiches
       .listToday()
       .then((res) => {
         if (!annule) setFiches(res)
       })
-      .catch(() => {
-        // Erreur déjà signalée par le bandeau global : afficher une liste vide plutôt
-        // qu'un "Chargement…" perpétuel.
-        if (!annule) setFiches([])
+      // Sans ce catch, une lecture en échec laissait « Chargement… » affiché indéfiniment.
+      .catch((err) => {
+        if (!annule) setErreur(messageErreur(err))
       })
     return () => {
       annule = true
@@ -40,6 +42,15 @@ export default function TodayView({ refreshKey, onReviser }: Props): JSX.Element
         (f.cours ?? '').toLowerCase().includes(rechercheNormalisee)
     )
   }, [fiches, recherche])
+
+  if (erreur !== null) {
+    return (
+      <div className="etat-vide">
+        <p>Impossible de charger les fiches du jour.</p>
+        <p className="message-erreur">{erreur}</p>
+      </div>
+    )
+  }
 
   if (fiches === null) return <p className="etat-vide">Chargement…</p>
 

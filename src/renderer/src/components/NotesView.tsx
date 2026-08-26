@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FicheAvecStatut, Note } from '@lib/db'
 import { api } from '../api'
+import { messageErreur } from '../erreurs'
 import NoteCard from './NoteCard'
 import NoteEditorModal from './NoteEditorModal'
 import NoteLectureModal from './NoteLectureModal'
@@ -20,18 +21,22 @@ export default function NotesView({ refreshKey, onOuvrirFiche }: Props): JSX.Ele
   const [noteEnEdition, setNoteEnEdition] = useState<Note | null>(null)
   const [rechargementLocal, setRechargementLocal] = useState(0)
   const confirmer = useConfirmer()
+  const [erreur, setErreur] = useState<string | null>(null)
 
   useEffect(() => {
     let annule = false
     Promise.all([api.notes.list(), api.fiches.list()])
       .then(([notesRes, fichesRes]) => {
-        if (!annule) {
-          setNotes(notesRes)
-          setFiches(fichesRes)
-        }
+        if (annule) return
+        setErreur(null)
+        setNotes(notesRes)
+        setFiches(fichesRes)
       })
-      .catch(() => {
-        if (!annule) setNotes([])
+      // Sans ce catch, la vue restait bloquée sur « Chargement… ».
+      .catch((err) => {
+        if (annule) return
+        setNotes([])
+        setErreur(messageErreur(err))
       })
     return () => {
       annule = true
@@ -50,7 +55,13 @@ export default function NotesView({ refreshKey, onOuvrirFiche }: Props): JSX.Ele
       destructif: true
     })
     if (!confirme) return
-    await api.notes.delete(id)
+    try {
+      await api.notes.delete(id)
+      setErreur(null)
+    } catch (err) {
+      setErreur(`Suppression de « ${titre} » impossible : ${messageErreur(err)}`)
+      return
+    }
     recharger()
   }
 
@@ -64,6 +75,8 @@ export default function NotesView({ refreshKey, onOuvrirFiche }: Props): JSX.Ele
           + Nouvelle note
         </button>
       </div>
+
+      {erreur && <p className="message-erreur">{erreur}</p>}
 
       {notes === null ? (
         <p className="etat-vide">Chargement…</p>

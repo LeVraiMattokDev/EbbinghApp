@@ -29,7 +29,12 @@ export default function App(): JSX.Element {
   const [donneesOuvertes, setDonneesOuvertes] = useState(false)
 
   const rafraichirProfil = useCallback((): void => {
-    void api.profil.get().then(setProfil)
+    // Le profil n'est qu'un indicateur de progression : en cas d'échec, on garde la valeur
+    // précédente (le widget se masque tant qu'il n'y en a pas) plutôt que de rejeter sans
+    // gestionnaire, ce qui remontait en « unhandled rejection » dans la console.
+    api.profil.get().then(setProfil).catch((err) => {
+      console.error('Lecture du profil impossible :', err)
+    })
   }, [])
 
   useEffect(() => {

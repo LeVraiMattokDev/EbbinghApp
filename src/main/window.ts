@@ -3,15 +3,28 @@ import { join } from 'path'
 import { ICON_ICO_BASE64 } from './icon'
 
 let mainWindow: BrowserWindow | null = null
+let quitteVolontairement = false
 
 export function getMainWindow(): BrowserWindow | null {
   return mainWindow
 }
 
 /**
+ * Autorise la fermeture réelle des fenêtres (sortie via le menu du tray, arrêt de Windows…).
+ * Tant que ce drapeau est faux, fermer la fenêtre la cache seulement.
+ */
+export function autoriserFermeture(): void {
+  quitteVolontairement = true
+}
+
+/**
  * Crée (ou révèle) la fenêtre principale. La fermeture (bouton X) est interceptée
- * pour minimiser dans le system tray plutôt que quitter l'application — voir
- * `main/index.ts` où `event.preventDefault()` est appliqué tant que `isQuitting` est faux.
+ * pour minimiser dans le system tray plutôt que quitter l'application.
+ *
+ * L'interception est posée ici et non dans `main/index.ts` : si la fenêtre est un jour
+ * détruite puis recréée (crash du renderer, clic sur le tray après une fermeture réelle),
+ * la nouvelle fenêtre doit garder le même comportement, ce qui n'était pas le cas quand
+ * le handler n'était attaché qu'à la toute première fenêtre.
  */
 export function createMainWindow(): BrowserWindow {
   if (mainWindow) {
@@ -45,6 +58,12 @@ export function createMainWindow(): BrowserWindow {
 
   mainWindow.on('ready-to-show', () => {
     mainWindow?.show()
+  })
+
+  mainWindow.on('close', (event) => {
+    if (quitteVolontairement) return
+    event.preventDefault()
+    mainWindow?.hide()
   })
 
   mainWindow.on('closed', () => {

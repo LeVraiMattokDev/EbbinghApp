@@ -1,10 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useFermetureEchap } from '../useModale'
-
-interface CarteImportee {
-  question: string
-  reponse: string
-}
+import { messageErreur } from '../erreurs'
+import { parserJsonFlashcards, type CarteImportee } from '../importFlashcards'
 
 interface Props {
   ficheTitre: string
@@ -36,50 +33,6 @@ Si ton outil ajoute quand même des balises \`\`\`json autour de la réponse, je
 Voici le contenu du cours :
 <colle ton texte de cours ici>`
 
-function parserJson(texte: string): { cartes: CarteImportee[] } | { erreur: string } {
-  let data: unknown
-  try {
-    data = JSON.parse(texte)
-  } catch {
-    return { erreur: "JSON invalide : vérifie que tu as bien collé uniquement le JSON, sans texte autour ni balises ```." }
-  }
-
-  let brut: unknown
-  if (Array.isArray(data)) {
-    brut = data
-  } else if (data && typeof data === 'object' && Array.isArray((data as { flashcards?: unknown }).flashcards)) {
-    brut = (data as { flashcards: unknown[] }).flashcards
-  } else {
-    return { erreur: 'Structure inattendue : attendu { "flashcards": [...] } ou directement un tableau [...].' }
-  }
-
-  const liste = brut as unknown[]
-  if (liste.length === 0) {
-    return { erreur: 'Aucune flashcard trouvée dans le JSON.' }
-  }
-
-  const cartes: CarteImportee[] = []
-  for (let i = 0; i < liste.length; i++) {
-    const item = liste[i]
-    if (
-      !item ||
-      typeof item !== 'object' ||
-      typeof (item as { question?: unknown }).question !== 'string' ||
-      typeof (item as { reponse?: unknown }).reponse !== 'string'
-    ) {
-      return { erreur: `Élément ${i + 1} invalide : chaque flashcard doit avoir "question" et "reponse" en texte.` }
-    }
-    const question = (item as { question: string }).question.trim()
-    const reponse = (item as { reponse: string }).reponse.trim()
-    if (!question || !reponse) {
-      return { erreur: `Élément ${i + 1} invalide : "question" et "reponse" ne peuvent pas être vides.` }
-    }
-    cartes.push({ question, reponse })
-  }
-
-  return { cartes }
-}
-
 export default function ImportJsonModal({ ficheTitre, onFermer, onImporter }: Props): JSX.Element {
   const [etape, setEtape] = useState<1 | 2>(1)
   const [copie, setCopie] = useState(false)
@@ -101,15 +54,20 @@ export default function ImportJsonModal({ ficheTitre, onFermer, onImporter }: Pr
   async function copierPrompt(): Promise<void> {
     try {
       await navigator.clipboard.writeText(prompt)
-      setCopie(true)
-      if (minuteurCopieRef.current) clearTimeout(minuteurCopieRef.current)
-      minuteurCopieRef.current = setTimeout(() => setCopie(false), 2000)
-    } catch {
-      setErreur('Le presse-papier est inaccessible : sélectionne le texte du prompt et copie-le à la main.')
+    } catch (err) {
+      // Presse-papier refusé : le bouton restait muet et affichait « Copier le prompt »
+      // sans que l'utilisateur sache que rien n'avait été copié.
+      console.error('Copie du prompt impossible :', err)
+      setErreur('Copie impossible : sélectionne le texte du prompt ci-dessus et copie-le à la main.')
+      return
     }
+    setErreur(null)
+    setCopie(true)
+    if (minuteurCopieRef.current) clearTimeout(minuteurCopieRef.current)
+    minuteurCopieRef.current = setTimeout(() => setCopie(false), 2000)
   }
 
-  /** Changer d'étape efface le message de l'étape précédente (erreur de copie, JSON invalide…). */
+  /** Change d'étape en effaçant l'erreur de l'étape précédente (elle ne s'y applique plus). */
   function allerEtape(cible: 1 | 2): void {
     setErreur(null)
     setEtape(cible)
@@ -122,7 +80,7 @@ export default function ImportJsonModal({ ficheTitre, onFermer, onImporter }: Pr
       setCartesValides(null)
       return
     }
-    const resultat = parserJson(texte)
+    const resultat = parserJsonFlashcards(texte)
     if ('erreur' in resultat) {
       setErreur(resultat.erreur)
       setCartesValides(null)
@@ -137,8 +95,10 @@ export default function ImportJsonModal({ ficheTitre, onFermer, onImporter }: Pr
     setImportEnCours(true)
     try {
       await onImporter(cartesValides)
-    } catch {
-      setErreur("L'import n'a pas abouti : aucune flashcard n'a été ajoutée. Réessaie dans un instant.")
+    } catch (err) {
+      // L'échec d'import était avalé : la modale restait ouverte avec le message « prêtes à
+      // importer », sans qu'aucune carte n'ait été créée.
+      setErreur(`Import impossible : ${messageErreur(err)}`)
     } finally {
       setImportEnCours(false)
     }

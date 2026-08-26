@@ -17,13 +17,20 @@ export default function CreateFicheView({ onCreee, onAnnuler }: Props): JSX.Elem
 
   useEffect(() => {
     let annule = false
-    api.fiches.list().then((res) => {
-      if (annule) return
-      const valeurs = Array.from(new Set(res.map((f) => f.cours).filter((c): c is string => Boolean(c)))).sort(
-        (a, b) => a.localeCompare(b, 'fr')
-      )
-      setMatieresExistantes(valeurs)
-    })
+    api.fiches
+      .list()
+      .then((res) => {
+        if (annule) return
+        const valeurs = Array.from(new Set(res.map((f) => f.cours).filter((c): c is string => Boolean(c)))).sort(
+          (a, b) => a.localeCompare(b, 'fr')
+        )
+        setMatieresExistantes(valeurs)
+      })
+      // Suggestions de matières indisponibles : le formulaire reste utilisable tel quel,
+      // inutile d'alarmer l'utilisateur, mais le rejet ne doit pas rester non géré.
+      .catch((err) => {
+        console.error('Lecture des matières existantes impossible :', err)
+      })
     return () => {
       annule = true
     }

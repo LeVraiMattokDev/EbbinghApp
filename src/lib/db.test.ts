@@ -1,4 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { mkdtempSync, rmSync } from 'fs'
+import { join } from 'path'
+import { tmpdir } from 'os'
+import Database from 'better-sqlite3'
 import { EbbinghDB, versDateISO } from './db'
 import { xpBonusSerie, xpPourDifficulte } from './gamification'
 
@@ -272,6 +276,27 @@ describe('EbbinghDB', () => {
     expect(() => JSON.stringify(donnees)).not.toThrow()
   })
 
+  it('un import de 0 carte ne touche pas à l\'échéance de la fiche', () => {
+    // Régression : la resynchronisation était appelée même pour une liste vide, ce qui
+    // ramenait une fiche sans carte à « due aujourd'hui » alors qu'elle venait d'être notée.
+    const fiche = db.creerFiche({ titre: 'A', cours: '', pages: '', resume: '' }, REF)
+    db.enregistrerRevision(fiche.id, 'facile', REF) // -> J+3
+    const avant = db.obtenirFiche(fiche.id)!.prochaine_revision
+
+    db.ajouterFlashcardsEnMasse(fiche.id, [], REF)
+    expect(db.obtenirFiche(fiche.id)!.prochaine_revision).toBe(avant)
+  })
+
+  it('recrée la ligne de profil si elle a disparu de la base', () => {
+    // Régression : obtenirProfil() renvoyait undefined et tout appel lisant profil.xp plantait
+    // (widget de progression, écran de fin de révision, succès).
+    db['db'].prepare('DELETE FROM profil').run()
+    const profil = db.obtenirProfil()
+    expect(profil.id).toBe(1)
+    expect(profil.xp).toBe(0)
+    expect(profil.niveau).toBe(1)
+  })
+
   it('gère les événements du planning', () => {
     const evt = db.creerEvenement({
       fiche_id: null,
@@ -286,5 +311,105 @@ describe('EbbinghDB', () => {
     expect(modifie?.titre).toBe('Examen final')
     db.supprimerEvenement(evt.id)
     expect(db.listerEvenements()).toHaveLength(0)
+  })
+})
+
+describe('EbbinghDB.migrer (bases créées par une version antérieure)', () => {
+  let dossier: string
+  let chemin: string
+
+  beforeEach(() => {
+    dossier = mkdtempSync(join(tmpdir(), 'ebbinghapp-test-'))
+    chemin = join(dossier, 'ebbinghapp.db')
+  })
+
+  afterEach(() => {
+    rmSync(dossier, { recursive: true, force: true })
+  })
+
+  /** Base "d'avant la répétition espacée par carte" : flashcards sans colonnes SRS. */
+  function creerBaseAncienne(): void {
+    const brute = new Database(chemin)
+    brute.exec(`
+      CREATE TABLE fiches (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        titre TEXT NOT NULL,
+        cours TEXT NOT NULL DEFAULT '',
+        pages TEXT NOT NULL DEFAULT '',
+        resume TEXT NOT NULL DEFAULT '',
+        date_creation TEXT NOT NULL,
+        prochaine_revision TEXT NOT NULL,
+        intervalle_actuel INTEGER NOT NULL DEFAULT 0,
+        nb_revisions INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE TABLE flashcards (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        fiche_id INTEGER NOT NULL REFERENCES fiches(id) ON DELETE CASCADE,
+        question TEXT NOT NULL,
+        reponse TEXT NOT NULL
+      );
+      CREATE TABLE historique_revisions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        fiche_id INTEGER NOT NULL REFERENCES fiches(id) ON DELETE CASCADE,
+        date TEXT NOT NULL,
+        difficulte TEXT NOT NULL CHECK (difficulte IN ('facile', 'moyen', 'dur'))
+      );
+      INSERT INTO fiches (titre, date_creation, prochaine_revision) VALUES ('Ancienne', '2025-01-01', '2025-01-01');
+      INSERT INTO flashcards (fiche_id, question, reponse) VALUES (1, 'Q1', 'R1');
+    `)
+    brute.close()
+  }
+
+  it('ajoute les colonnes manquantes et donne une date de révision aux cartes existantes', () => {
+    creerBaseAncienne()
+    const migree = new EbbinghDB(chemin, REF)
+    try {
+      const cartes = migree.listerFlashcards(1)
+      expect(cartes).toHaveLength(1)
+      expect(cartes[0].prochaine_revision).toBe(versDateISO(REF))
+      expect(cartes[0].intervalle_actuel).toBe(0)
+      // La fiche garde sa propre échéance héritée (déjà en retard) : la migration ne
+      // resynchronise pas, c'est la première carte notée qui le fera.
+      expect(migree.obtenirFiche(1)!.prochaine_revision).toBe('2025-01-01')
+    } finally {
+      migree.close()
+    }
+  })
+
+  it('rattrape les dates vides même si la colonne existait déjà (migration interrompue)', () => {
+    // Régression : le rattrapage vivait dans la branche « la colonne vient d'être ajoutée ».
+    // Si l'app s'arrêtait entre l'ALTER TABLE et l'UPDATE, la colonne existait au lancement
+    // suivant et les cartes gardaient une date vide pour toujours, ce qui remontait ensuite
+    // dans la fiche (MIN des cartes) et s'affichait « dans NaN jours ».
+    creerBaseAncienne()
+    const brute = new Database(chemin)
+    brute.exec("ALTER TABLE flashcards ADD COLUMN prochaine_revision TEXT NOT NULL DEFAULT ''")
+    brute.close()
+
+    const migree = new EbbinghDB(chemin, REF)
+    try {
+      expect(migree.listerFlashcards(1)[0].prochaine_revision).toBe(versDateISO(REF))
+      // Et la carte rattrapée alimente correctement la fiche dès la prochaine resynchronisation.
+      migree.ajouterFlashcard(1, 'Q2', 'R2', REF)
+      expect(migree.obtenirFiche(1)!.prochaine_revision).toBe(versDateISO(REF))
+    } finally {
+      migree.close()
+    }
+  })
+
+  it('la fiche n\'hérite jamais d\'une date vide au moment de la resynchronisation', () => {
+    const db = new EbbinghDB(chemin, REF)
+    try {
+      const fiche = db.creerFiche({ titre: 'A', cours: '', pages: '', resume: '' }, REF)
+      const carte = db.ajouterFlashcard(fiche.id, 'Q', 'R', REF)
+      db.enregistrerRevisionCarte(carte.id, 'facile', REF) // -> J+3
+      // Simule une carte héritée sans date (NULLIF doit l'écarter du MIN).
+      db['db'].prepare("UPDATE flashcards SET prochaine_revision = '' WHERE id = ?").run(carte.id)
+      const autre = db.ajouterFlashcard(fiche.id, 'Q2', 'R2', REF)
+
+      expect(db.obtenirFiche(fiche.id)!.prochaine_revision).toBe(autre.prochaine_revision)
+    } finally {
+      db.close()
+    }
   })
 })
