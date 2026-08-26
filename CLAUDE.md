@@ -7,6 +7,14 @@ better-sqlite3, aucun backend, aucun compte utilisateur.
 Voir `README.md` pour l'architecture, les commandes de dev/build/test, et le
 détail du schéma de données.
 
+## Git / GitHub
+
+- Dépôt distant : https://github.com/LeVraiMattokDev/EbbinghApp (privé).
+- **Tous les commits doivent être attribués à l'utilisateur, jamais à Claude.**
+  Ne jamais ajouter de trailer `Co-Authored-By: Claude ...` ni de lien de
+  session Claude dans les messages de commit de ce dépôt. L'identité git déjà
+  configurée (`EbbinghApp <contact@mattok.ch>`) est correcte — la conserver.
+
 ## Règles de design UI (anti-vibecoding)
 
 Ces règles s'appliquent à toute création ou modification d'interface dans ce
