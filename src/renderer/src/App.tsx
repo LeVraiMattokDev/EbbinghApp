@@ -9,6 +9,7 @@ import FicheDetailView from './components/FicheDetailView'
 import ReviewView from './components/ReviewView'
 import NotesView from './components/NotesView'
 import PlanningView from './components/PlanningView'
+import StatistiquesView from './components/StatistiquesView'
 import BandeauErreur from './components/BandeauErreur'
 import DonneesModal from './components/DonneesModal'
 import { ConfirmationProvider } from './components/Confirmation'
@@ -21,6 +22,7 @@ type Vue =
   | { type: 'revision'; ficheId: number }
   | { type: 'notes' }
   | { type: 'planning' }
+  | { type: 'statistiques' }
 
 export default function App(): JSX.Element {
   const [vue, setVue] = useState<Vue>({ type: 'aujourdhui' })
@@ -119,6 +121,8 @@ export default function App(): JSX.Element {
           {vue.type === 'planning' && (
             <PlanningView refreshKey={refreshKey} onOuvrirFiche={(ficheId) => setVue({ type: 'fiche', ficheId })} />
           )}
+
+          {vue.type === 'statistiques' && <StatistiquesView refreshKey={refreshKey} profil={profil} />}
         </main>
 
         {donneesOuvertes && <DonneesModal onFermer={() => setDonneesOuvertes(false)} />}

@@ -16,6 +16,7 @@ import {
 // importer sans jamais tirer better-sqlite3 dans son bundle.
 export { versDateISO, depuisDateISO }
 import { calculerNiveau, calculerSerie, xpBonusSerie, xpPourDifficulte } from './gamification'
+import type { RevisionBrute } from './statistiques'
 
 export interface Fiche {
   id: number
@@ -107,6 +108,25 @@ export interface NouvelEvenement {
   date_debut: string
   date_fin: string | null
   toute_la_journee: boolean
+}
+
+/**
+ * Matière brute lue en base pour les statistiques. Les agrégations (par jour, par
+ * matière, par palier) vivent dans le module pur src/lib/statistiques.ts : la DB ne
+ * fournit ici que les lignes et compteurs, sans regroupement par date (cf. le
+ * commentaire sur UTC vs jour local en tête de statistiques.ts).
+ */
+export interface StatistiquesBrutes {
+  /** Lignes d'historique de la fenêtre demandée, jointes à la matière de leur fiche. */
+  revisions: RevisionBrute[]
+  /** Nombre total de révisions enregistrées, toutes périodes confondues. */
+  totalRevisions: number
+  /** Horodatage ISO de la toute première révision enregistrée (null si aucune). */
+  premiereRevision: string | null
+  /** intervalle_actuel de chaque flashcard existante (instantané de l'état des cartes). */
+  intervallesCartes: number[]
+  nbFiches: number
+  nbFlashcards: number
 }
 
 export interface Profil {
@@ -661,6 +681,72 @@ export class EbbinghDB {
       evenements: this.listerEvenements(),
       profil: this.obtenirProfil()
     }
+  }
+
+  // ---------------------------------------------------------------------
+  // Statistiques
+  // ---------------------------------------------------------------------
+
+  /**
+   * Données brutes de la vue Statistiques.
+   *
+   * @param depuisISO Horodatage ISO minimal (inclus) des révisions retournées. Les
+   *   horodatages étant stockés au format ISO/UTC, la comparaison lexicographique en
+   *   SQL équivaut à une comparaison chronologique. Omis = tout l'historique.
+   */
+  statistiquesBrutes(depuisISO?: string): StatistiquesBrutes {
+    const revisions = (
+      depuisISO
+        ? this.db
+            .prepare(`
+              SELECT h.date AS date, h.difficulte AS difficulte, COALESCE(f.cours, '') AS cours
+              FROM historique_revisions h
+              JOIN fiches f ON f.id = h.fiche_id
+              WHERE h.date >= ?
+              ORDER BY h.date ASC
+            `)
+            .all(depuisISO)
+        : this.db
+            .prepare(`
+              SELECT h.date AS date, h.difficulte AS difficulte, COALESCE(f.cours, '') AS cours
+              FROM historique_revisions h
+              JOIN fiches f ON f.id = h.fiche_id
+              ORDER BY h.date ASC
+            `)
+            .all()
+    ) as RevisionBrute[]
+
+    const global = this.db
+      .prepare('SELECT COUNT(*) AS total, MIN(date) AS premiere FROM historique_revisions')
+      .get() as { total: number; premiere: string | null }
+
+    const intervalles = this.db
+      .prepare('SELECT intervalle_actuel AS intervalle FROM flashcards')
+      .all() as { intervalle: number }[]
+
+    const nbFiches = (this.db.prepare('SELECT COUNT(*) AS n FROM fiches').get() as { n: number }).n
+
+    return {
+      revisions,
+      totalRevisions: global.total,
+      premiereRevision: global.premiere,
+      intervallesCartes: intervalles.map((ligne) => ligne.intervalle),
+      nbFiches,
+      nbFlashcards: intervalles.length
+    }
+  }
+
+  // ---------------------------------------------------------------------
+  // Sauvegarde
+  // ---------------------------------------------------------------------
+
+  /**
+   * Écrit une copie complète et cohérente de la base vers `chemin` (API backup de
+   * SQLite). Une simple copie du fichier .db ne suffirait pas : le mode WAL laisse les
+   * écritures récentes dans un fichier -wal séparé, qui serait perdu.
+   */
+  async sauvegarderVers(chemin: string): Promise<void> {
+    await this.db.backup(chemin)
   }
 }
 

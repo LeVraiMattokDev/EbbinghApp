@@ -21,11 +21,12 @@ plus bas).
 5. [Pièces jointes](#pièces-jointes)
 6. [Notes](#notes)
 7. [Planning](#planning)
-8. [Progression, niveaux et succès](#progression-niveaux-et-succès)
-9. [Mode sombre](#mode-sombre)
-10. [Notifications et barre des tâches](#notifications-et-barre-des-tâches)
-11. [Où sont mes données ?](#où-sont-mes-données-)
-12. [Questions fréquentes](#questions-fréquentes)
+8. [Statistiques](#statistiques)
+9. [Progression, niveaux et succès](#progression-niveaux-et-succès)
+10. [Mode sombre](#mode-sombre)
+11. [Notifications et barre des tâches](#notifications-et-barre-des-tâches)
+12. [Où sont mes données ?](#où-sont-mes-données-)
+13. [Questions fréquentes](#questions-fréquentes)
 
 ## Prise en main
 
@@ -33,7 +34,7 @@ Au lancement, l'app s'ouvre sur l'onglet **Aujourd'hui** : la liste des
 fiches dont c'est le jour de révision (ou qui sont en retard). Au tout début,
 cette liste est vide — il faut d'abord créer une fiche.
 
-Quatre onglets dans la barre du haut :
+Cinq onglets dans la barre du haut :
 
 | Onglet | Ce qu'on y trouve |
 |---|---|
@@ -41,6 +42,7 @@ Quatre onglets dans la barre du haut :
 | **Toutes les fiches** | L'ensemble de tes fiches, avec recherche et filtre par matière |
 | **Notes** | Des notes libres, liées ou non à une fiche |
 | **Planning** | Un agenda (ou un calendrier mensuel) qui fusionne tes échéances de révision et tes propres événements |
+| **Statistiques** | Le bilan de tes révisions passées, et la sauvegarde de tes données |
 
 À droite : le bouton **+ Nouvelle fiche**, le bouton **Mes données** (dossier
 local et sauvegarde), le bouton de thème (soleil/lune), et ton widget de
@@ -173,6 +175,36 @@ Deux affichages au choix, via les boutons en haut :
 Le bouton "+ Nouvel événement" permet de créer une échéance (titre,
 description, dates, éventuellement liée à une fiche).
 
+## Statistiques
+
+L'onglet **Statistiques** est le bilan de ce que tu as réellement fait : il ne
+contient que des chiffres calculés à partir de tes révisions enregistrées. Sauf
+mention contraire, il porte sur les **8 dernières semaines**.
+
+En haut, quatre chiffres : le nombre total de révisions depuis le début, le nombre
+de jours où tu as effectivement révisé sur la période, la moyenne de cartes notées
+par jour révisé, et ta série de jours consécutifs en cours.
+
+Ensuite, quatre lectures différentes de ton historique :
+
+- **Volume de révisions** : une barre par jour sur les 56 derniers jours. Les jours
+  sans aucune révision restent visibles sous forme de trait plat, parce que les
+  trous sont justement ce qu'il faut voir en répétition espacée. La barre du jour
+  est en ambre. Survole une barre pour voir la date et le nombre exact.
+- **Notes données** : la part de "Dur", "Moyen" et "Facile" dans tes notes. Beaucoup
+  de "Dur" indique des cartes revues trop tard ou trop chargées ; beaucoup de
+  "Facile" que tes intervalles pourraient encore s'allonger.
+- **Où en sont tes cartes** : combien de tes flashcards se situent à chaque palier
+  (jamais révisée, 1, 3, 7, 14, 30, 60 jours). C'est un instantané de l'état actuel
+  des cartes, pas de l'historique : plus une carte avance vers 60 jours, plus elle
+  est ancrée.
+- **Par matière** : combien de révisions par matière (longueur de la barre), et avec
+  quelles notes (couleurs de la barre). Utile pour repérer une matière qu'on évite,
+  ou une matière qui résiste.
+
+Tant qu'aucune révision n'a été enregistrée, la page l'indique simplement : il n'y
+a rien à calculer.
+
 ## Progression, niveaux et succès
 
 Chaque révision rapporte de l'XP (un peu plus pour "Facile" que pour "Dur" —
@@ -210,18 +242,32 @@ donnée ne quitte ta machine, il n'y a ni compte ni synchronisation en ligne.
 Les pièces jointes sont copiées dans un sous-dossier `attachments` à côté de
 ce fichier.
 
+Revers de la médaille : comme rien n'est sauvegardé en ligne, une panne de disque
+ou une réinstallation te ferait tout perdre. Deux endroits de l'app couvrent ce
+besoin, de deux façons complémentaires :
+
 Le bouton **"Mes données"** (icône de dossier, dans la barre du haut, à côté
-du bouton de thème) ouvre un panneau qui affiche le chemin exact de ce
-dossier et propose deux actions :
+du bouton de thème) ouvre un panneau qui affiche le chemin exact du dossier de
+données et propose :
 
 - **Ouvrir le dossier** : l'explorateur Windows s'ouvre dessus.
 - **Exporter une sauvegarde** : écrit, à l'endroit de ton choix, un fichier
   JSON lisible contenant tout le contenu de la base (fiches, flashcards et
-  leurs échéances, historique de révisions, notes, événements, progression).
+  leurs échéances, historique de révisions, notes, événements, progression) —
+  pratique pour inspecter tes données ou les réutiliser ailleurs.
 
-Comme il n'y a ni compte ni sauvegarde en ligne, tout repose sur ce dossier :
-exporter de temps en temps (ou copier le dossier entier, pièces jointes
-comprises) évite de tout perdre en cas de problème sur l'ordinateur.
+En bas de l'onglet **Statistiques**, section "Sauvegarde de tes données" :
+
+- **Exporter une copie** : demande où enregistrer une copie fidèle du fichier
+  de base (par défaut dans "Documents", sous un nom daté du type
+  `ebbinghapp-sauvegarde-2026-08-26.db`). Contrairement à l'export JSON,
+  cette copie peut directement remplacer `ebbinghapp.db` dans le dossier de
+  données (application fermée) pour restaurer une sauvegarde à l'identique.
+- **Ouvrir le dossier de données** : même raccourci que ci-dessus.
+
+Dans les deux cas, les pièces jointes ne sont pas incluses (elles vivent dans
+le sous-dossier `attachments`) ; pour une sauvegarde vraiment complète, copie
+aussi ce dossier depuis l'explorateur.
 
 ## Questions fréquentes
 

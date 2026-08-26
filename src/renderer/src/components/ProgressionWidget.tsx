@@ -6,6 +6,8 @@ import IconeBadge from './IconeBadge'
 
 interface Props {
   profil: Profil | null
+  /** Ouvre la vue Statistiques (le panneau résume la progression, la vue la détaille). */
+  onOuvrirStatistiques?: () => void
 }
 
 export function AnneauNiveau({ niveau, progression, taille = 40 }: {
@@ -59,7 +61,7 @@ export function Flamme({ active }: { active: boolean }): JSX.Element {
   )
 }
 
-export default function ProgressionWidget({ profil }: Props): JSX.Element | null {
+export default function ProgressionWidget({ profil, onOuvrirStatistiques }: Props): JSX.Element | null {
   const [ouvert, setOuvert] = useState(false)
   const conteneur = useRef<HTMLDivElement>(null)
 
@@ -184,6 +186,18 @@ export default function ProgressionWidget({ profil }: Props): JSX.Element | null
               ))}
             </div>
           </div>
+
+          {onOuvrirStatistiques && (
+            <button
+              className="btn btn-secondaire panneau-lien"
+              onClick={() => {
+                setOuvert(false)
+                onOuvrirStatistiques()
+              }}
+            >
+              Voir mes statistiques de révision
+            </button>
+          )}
         </div>
       )}
     </div>

@@ -4,7 +4,7 @@ import ProgressionWidget from './ProgressionWidget'
 import ThemeToggle from './ThemeToggle'
 import { IconeDonnees } from './IconesUI'
 
-export type VueId = 'aujourdhui' | 'toutes' | 'creer' | 'notes' | 'planning'
+export type VueId = 'aujourdhui' | 'toutes' | 'creer' | 'notes' | 'planning' | 'statistiques'
 
 interface Props {
   vueActive: VueId
@@ -17,7 +17,8 @@ const ONGLETS: { id: VueId; label: string }[] = [
   { id: 'aujourdhui', label: "Aujourd'hui" },
   { id: 'toutes', label: 'Toutes les fiches' },
   { id: 'notes', label: 'Notes' },
-  { id: 'planning', label: 'Planning' }
+  { id: 'planning', label: 'Planning' },
+  { id: 'statistiques', label: 'Statistiques' }
 ]
 
 export default function NavBar({ vueActive, onNaviguer, profil, onOuvrirDonnees }: Props): JSX.Element {
@@ -62,7 +63,7 @@ export default function NavBar({ vueActive, onNaviguer, profil, onOuvrirDonnees 
           <IconeDonnees />
         </button>
         <ThemeToggle />
-        <ProgressionWidget profil={profil} />
+        <ProgressionWidget profil={profil} onOuvrirStatistiques={() => onNaviguer('statistiques')} />
       </div>
     </nav>
   )

@@ -57,10 +57,14 @@ const api: EbbinghApi = {
   profil: {
     get: () => ipcRenderer.invoke(IPC.profilGet)
   },
+  statistiques: {
+    get: (depuisISO?: string) => ipcRenderer.invoke(IPC.statistiquesGet, depuisISO)
+  },
   donnees: {
     emplacement: () => ipcRenderer.invoke(IPC.donneesEmplacement),
     ouvrirDossier: () => ipcRenderer.invoke(IPC.donneesOuvrirDossier),
-    exporter: () => ipcRenderer.invoke(IPC.donneesExporter)
+    exporter: () => ipcRenderer.invoke(IPC.donneesExporter),
+    sauvegarder: () => ipcRenderer.invoke(IPC.donneesSauvegarder)
   }
 }
 

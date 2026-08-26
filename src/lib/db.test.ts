@@ -297,6 +297,48 @@ describe('EbbinghDB', () => {
     expect(profil.niveau).toBe(1)
   })
 
+  it('statistiquesBrutes joint la matière de la fiche et compte les cartes', () => {
+    const fiche = db.creerFiche({ titre: 'A', cours: 'Physique', pages: '', resume: '' }, REF)
+    const c1 = db.ajouterFlashcard(fiche.id, 'Q1', 'R1', REF)
+    db.ajouterFlashcard(fiche.id, 'Q2', 'R2', REF)
+    db.enregistrerRevisionCarte(c1.id, 'facile', REF) // c1 -> palier 3 jours
+
+    const stats = db.statistiquesBrutes()
+    expect(stats.totalRevisions).toBe(1)
+    expect(stats.revisions).toHaveLength(1)
+    expect(stats.revisions[0]).toMatchObject({ difficulte: 'facile', cours: 'Physique' })
+    expect(stats.premiereRevision).toBe(REF.toISOString())
+    expect(stats.nbFiches).toBe(1)
+    expect(stats.nbFlashcards).toBe(2)
+    // Instantané des cartes : c1 est passée au palier 3 jours, c2 n'a jamais été révisée.
+    expect([...stats.intervallesCartes].sort((a, b) => a - b)).toEqual([0, 3])
+  })
+
+  it('statistiquesBrutes filtre l\'historique sur la borne depuisISO', () => {
+    const fiche = db.creerFiche({ titre: 'A', cours: '', pages: '', resume: '' }, REF)
+    db.enregistrerRevision(fiche.id, 'dur', REF)
+    const plusTard = new Date(2026, 0, 10)
+    db.enregistrerRevision(fiche.id, 'moyen', plusTard)
+
+    const stats = db.statistiquesBrutes(new Date(2026, 0, 5).toISOString())
+    // La fenêtre ne garde que la seconde révision, mais le total reste celui de tout l'historique.
+    expect(stats.revisions).toHaveLength(1)
+    expect(stats.revisions[0].difficulte).toBe('moyen')
+    expect(stats.totalRevisions).toBe(2)
+  })
+
+  it('statistiquesBrutes reste exploitable sur une base vide', () => {
+    const stats = db.statistiquesBrutes()
+    expect(stats).toMatchObject({
+      revisions: [],
+      totalRevisions: 0,
+      premiereRevision: null,
+      intervallesCartes: [],
+      nbFiches: 0,
+      nbFlashcards: 0
+    })
+  })
+
   it('gère les événements du planning', () => {
     const evt = db.creerEvenement({
       fiche_id: null,

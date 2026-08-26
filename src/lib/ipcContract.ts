@@ -15,7 +15,8 @@ import type {
   NouvelleFiche,
   NouvelleNote,
   PieceJointe,
-  Profil
+  Profil,
+  StatistiquesBrutes
 } from './db'
 
 export const IPC = {
@@ -48,9 +49,11 @@ export const IPC = {
   evenementsUpdate: 'evenements:update',
   evenementsDelete: 'evenements:delete',
   profilGet: 'profil:get',
+  statistiquesGet: 'statistiques:get',
   donneesEmplacement: 'donnees:emplacement',
   donneesOuvrirDossier: 'donnees:ouvrir-dossier',
-  donneesExporter: 'donnees:exporter'
+  donneesExporter: 'donnees:exporter',
+  donneesSauvegarder: 'donnees:sauvegarder'
 } as const
 
 /** Résultat d'un export : `annule` quand l'utilisateur ferme le sélecteur de fichier. */
@@ -116,12 +119,23 @@ export interface EbbinghApi {
   profil: {
     get(): Promise<Profil>
   }
+  statistiques: {
+    /** Lignes brutes + compteurs pour la vue Statistiques ; l'agrégation se fait dans @lib/statistiques. */
+    get(depuisISO?: string): Promise<StatistiquesBrutes>
+  }
   /** Sauvegarde locale : l'app n'ayant ni compte ni synchronisation, l'utilisateur doit pouvoir récupérer ses données. */
   donnees: {
     emplacement(): Promise<EmplacementDonnees>
     /** Ouvre le dossier de données dans l'explorateur de fichiers du système. */
     ouvrirDossier(): Promise<void>
-    /** Propose un sélecteur "Enregistrer sous" et écrit un export JSON de toute la base. */
+    /** Propose un sélecteur "Enregistrer sous" et écrit un export JSON lisible de toute la base. */
     exporter(): Promise<ResultatExport>
+    /**
+     * Propose un sélecteur "Enregistrer sous" et y écrit une copie fidèle du fichier SQLite
+     * (via l'API backup, sûre en mode WAL) — contrairement à `exporter()`, ce fichier peut
+     * directement remplacer `ebbinghapp.db` pour restaurer une sauvegarde.
+     * Retourne le chemin choisi, ou null si la boîte de dialogue a été annulée.
+     */
+    sauvegarder(): Promise<string | null>
   }
 }

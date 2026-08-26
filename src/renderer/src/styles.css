@@ -2907,3 +2907,292 @@ span.agenda-item-titre {
     padding: 36px 20px;
   }
 }
+
+/* Vue Statistiques */
+
+.panneau-lien {
+  width: 100%;
+}
+
+/* Chiffres clés : quatre mesures de nature différente, pas un gabarit à N cartes. */
+
+.stats-chiffres {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.stats-chiffre {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 14px 16px;
+  background: var(--couleur-carte);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: var(--rayon);
+  box-shadow: var(--ombre-sm);
+}
+
+.stats-chiffre-valeur {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 1.7rem;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-chiffre-valeur .flamme {
+  width: 20px;
+  height: 20px;
+}
+
+.stats-chiffre-total {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--couleur-texte-tres-discret);
+}
+
+.stats-chiffre-label {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--couleur-texte);
+}
+
+.stats-chiffre-detail {
+  font-size: 0.74rem;
+  color: var(--couleur-texte-tres-discret);
+}
+
+/* Blocs de section */
+
+.stats-bloc {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px;
+  background: var(--couleur-carte);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: var(--rayon);
+  box-shadow: var(--ombre-sm);
+}
+
+.stats-bloc-titre {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.stats-bloc-aide {
+  margin: -6px 0 0;
+  font-size: 0.85rem;
+  color: var(--couleur-texte-discret);
+}
+
+.stats-bloc-aide code {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.88em;
+  padding: 1px 5px;
+  border-radius: var(--rayon-sm);
+  background: var(--couleur-fond-alt);
+}
+
+/* Graphique de volume : SVG dessiné à la main, une seule série, sans librairie. */
+
+.graphe-volume {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.graphe-socle {
+  stroke: var(--couleur-bordure);
+  stroke-width: 1;
+}
+
+.graphe-barre {
+  fill: var(--couleur-primaire);
+  transition: opacity var(--transition);
+}
+
+.graphe-barre:hover {
+  opacity: 0.72;
+}
+
+/* Un jour sans révision garde un socle visible : le trou est l'information utile. */
+.graphe-barre-vide {
+  fill: var(--couleur-bordure-forte);
+}
+
+.graphe-barre-aujourdhui {
+  fill: var(--couleur-accent);
+}
+
+.graphe-etiquette {
+  fill: var(--couleur-texte-tres-discret);
+  font-family: inherit;
+  font-size: 9px;
+}
+
+/* Jauge Dur / Moyen / Facile. Les trois couleurs de statut sont déjà la convention
+   du projet pour les notes de révision (cf. .btn-dur / .btn-moyen / .btn-facile). */
+
+/* --couleur-fond (et non --couleur-fond-alt) : c'est le seul fond qui se détache de
+   --couleur-carte dans les DEUX thèmes, comme pour .stat-tuile / .badge-succes. */
+.stats-jauge {
+  display: flex;
+  height: 14px;
+  border-radius: var(--rayon-pilule);
+  overflow: hidden;
+  background: var(--couleur-fond);
+}
+
+.stats-jauge-part {
+  display: block;
+  height: 100%;
+}
+
+.stats-jauge-part-dur {
+  background: var(--couleur-retard);
+}
+
+.stats-jauge-part-moyen {
+  background: var(--couleur-a-jour);
+}
+
+.stats-jauge-part-facile {
+  background: var(--couleur-a-venir);
+}
+
+.stats-legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 26px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stats-legende-item {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 0.85rem;
+}
+
+.stats-legende .stats-puce {
+  align-self: center;
+}
+
+.stats-puce {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--rayon-pilule);
+  flex-shrink: 0;
+}
+
+.stats-puce-dur {
+  background: var(--couleur-retard);
+}
+
+.stats-puce-moyen {
+  background: var(--couleur-a-jour);
+}
+
+.stats-puce-facile {
+  background: var(--couleur-a-venir);
+}
+
+.stats-legende-label {
+  color: var(--couleur-texte-discret);
+}
+
+.stats-legende-valeur {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-legende-part {
+  font-size: 0.78rem;
+  color: var(--couleur-texte-tres-discret);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Barres horizontales (paliers de mémorisation, ventilation par matière) */
+
+.stats-barres {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stats-barre-ligne {
+  display: grid;
+  grid-template-columns: 130px 1fr 44px;
+  align-items: center;
+  gap: 12px;
+}
+
+.stats-barre-libelle {
+  font-size: 0.84rem;
+  color: var(--couleur-texte-discret);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stats-barre-piste {
+  display: flex;
+  height: 10px;
+  border-radius: var(--rayon-pilule);
+  background: var(--couleur-fond);
+  overflow: hidden;
+}
+
+.stats-barre-piste .stats-jauge {
+  height: 100%;
+  background: transparent;
+}
+
+.stats-barre-remplissage {
+  display: block;
+  height: 100%;
+  border-radius: var(--rayon-pilule);
+  background: var(--couleur-primaire);
+}
+
+/* Cartes encore au point de départ : ce n'est pas un progrès, donc pas la couleur
+   primaire — mais un gris franc, pas un gris de piste, sinon la barre semble vide. */
+.stats-barre-remplissage-neutre {
+  background: var(--couleur-texte-tres-discret);
+}
+
+.stats-barre-valeur {
+  text-align: right;
+  font-size: 0.84rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Sauvegarde / export des données */
+
+.stats-donnees-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.stats-donnees-message {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--couleur-texte-discret);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  .stats-barre-ligne {
+    grid-template-columns: 92px 1fr 36px;
+    gap: 8px;
+  }
+}

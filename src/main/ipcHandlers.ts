@@ -132,6 +132,8 @@ export function registerIpcHandlers(): void {
 
   ipcMain.handle(IPC.profilGet, () => db.obtenirProfil())
 
+  ipcMain.handle(IPC.statistiquesGet, (_event, depuisISO?: string) => db.statistiquesBrutes(depuisISO))
+
   ipcMain.handle(IPC.donneesEmplacement, (): EmplacementDonnees => {
     const dossier = app.getPath('userData')
     return { dossier, fichierDb: join(dossier, 'ebbinghapp.db') }
@@ -159,5 +161,18 @@ export function registerIpcHandlers(): void {
       nbFiches: donnees.fiches.length,
       nbCartes: donnees.flashcards.length
     }
+  })
+
+  ipcMain.handle(IPC.donneesSauvegarder, async () => {
+    const win = getMainWindow()
+    const options: Electron.SaveDialogOptions = {
+      title: 'Sauvegarder mes données',
+      defaultPath: join(app.getPath('documents'), `ebbinghapp-sauvegarde-${versDateISO(new Date())}.db`),
+      filters: [{ name: 'Base EbbinghApp', extensions: ['db'] }]
+    }
+    const resultat = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
+    if (resultat.canceled || !resultat.filePath) return null
+    await db.sauvegarderVers(resultat.filePath)
+    return resultat.filePath
   })
 }
