@@ -98,6 +98,49 @@ describe('joursAvantRevision', () => {
   })
 })
 
+describe('bascules de calendrier (fuseau, heure d\'été, année bissextile)', () => {
+  it('franchit une fin d\'année sans décalage', () => {
+    const saintSylvestre = new Date(2025, 11, 31)
+    const res = calculerProchaineRevision(0, 'moyen', saintSylvestre)
+    expect(res.prochaineRevision).toEqual(new Date(2026, 0, 1))
+    expect(joursAvantRevision(res.prochaineRevision, saintSylvestre)).toBe(1)
+  })
+
+  it('compte le 29 février d\'une année bissextile', () => {
+    const veille = new Date(2024, 1, 28)
+    const res = calculerProchaineRevision(0, 'moyen', veille)
+    expect(res.prochaineRevision).toEqual(new Date(2024, 1, 29))
+    expect(joursAvantRevision(new Date(2024, 2, 1), veille)).toBe(2)
+  })
+
+  it('compte 365 jours entre deux 1ers mars encadrant un 29 février', () => {
+    expect(joursAvantRevision(new Date(2024, 2, 1), new Date(2023, 2, 1))).toBe(366)
+  })
+
+  it('reste juste au passage à l\'heure d\'été (jour de 23 h)', () => {
+    // Dernier dimanche de mars 2026 en Europe : sans arrondi, la différence en millisecondes
+    // entre deux minuits locaux vaut 23 h et donnerait 0 jour au lieu de 1.
+    const veilleChangement = new Date(2026, 2, 28)
+    const lendemain = new Date(2026, 2, 29)
+    expect(joursAvantRevision(lendemain, veilleChangement)).toBe(1)
+    expect(joursAvantRevision(new Date(2026, 2, 30), lendemain)).toBe(1)
+  })
+
+  it('reste juste au passage à l\'heure d\'hiver (jour de 25 h)', () => {
+    const veilleChangement = new Date(2026, 9, 24)
+    const changement = new Date(2026, 9, 25)
+    expect(joursAvantRevision(changement, veilleChangement)).toBe(1)
+    expect(joursAvantRevision(new Date(2026, 9, 26), changement)).toBe(1)
+  })
+
+  it('un palier de 60 jours tombe bien 60 jours plus tard, changement d\'heure inclus', () => {
+    const debut = new Date(2026, 1, 15)
+    const res = calculerProchaineRevision(30, 'moyen', debut)
+    expect(res.intervalleJours).toBe(60)
+    expect(joursAvantRevision(res.prochaineRevision, debut)).toBe(60)
+  })
+})
+
 describe('statutFiche', () => {
   it('"en_retard" si la date est dans le passé', () => {
     expect(statutFiche(new Date(2025, 11, 31), REF)).toBe('en_retard')

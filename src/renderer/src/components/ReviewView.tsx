@@ -1,9 +1,10 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Fiche, Flashcard, Profil } from '@lib/db'
-import type { Difficulte } from '@lib/spacedRepetition'
+import { depuisDateISO, type Difficulte } from '@lib/spacedRepetition'
 import { progressionNiveau, xpRequisPourNiveau } from '@lib/gamification'
 import { badgesDebloquesEntre, type BadgeEvalue } from '@lib/badges'
 import { api } from '../api'
+import { messageErreur } from '../erreurs'
 import { AnneauNiveau, Flamme } from './ProgressionWidget'
 import IconeBadge from './IconeBadge'
 
@@ -15,7 +16,7 @@ interface Props {
 
 // 'carte' = fiche avec flashcards : chaque carte est notée individuellement, tour à tour.
 // 'difficulte-fiche' = fiche sans flashcards (résumé seul) : une seule note pour toute la fiche.
-type Phase = 'chargement' | 'resume' | 'carte' | 'difficulte-fiche' | 'termine'
+type Phase = 'chargement' | 'introuvable' | 'resume' | 'carte' | 'difficulte-fiche' | 'termine'
 
 interface Recompense {
   profilAvant: Profil
@@ -27,6 +28,11 @@ interface Recompense {
 }
 
 const ETINCELLES = [0, 1, 2, 3, 4, 5, 6, 7]
+
+/** 'YYYY-MM-DD' -> date en toutes lettres. depuisDateISO évite le décalage de fuseau de new Date(iso). */
+function formaterDate(iso: string): string {
+  return depuisDateISO(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
+}
 
 export default function ReviewView({ ficheId, onTermine, onRevisionEnregistree }: Props): JSX.Element {
   const [fiche, setFiche] = useState<Fiche | undefined>(undefined)
@@ -40,15 +46,35 @@ export default function ReviewView({ ficheId, onTermine, onRevisionEnregistree }
   const [recompense, setRecompense] = useState<Recompense | null>(null)
   const [enregistrementEnCours, setEnregistrementEnCours] = useState(false)
   const [largeurBarre, setLargeurBarre] = useState(0)
+  const [erreur, setErreur] = useState<string | null>(null)
+  const estMonteRef = useRef(true)
+
+  useEffect(() => {
+    estMonteRef.current = true
+    return () => {
+      estMonteRef.current = false
+    }
+  }, [])
 
   useEffect(() => {
     let annule = false
-    Promise.all([api.fiches.get(ficheId), api.flashcards.list(ficheId)]).then(([f, cartes]) => {
-      if (annule) return
-      setFiche(f)
-      setFlashcards(cartes)
-      setPhase('resume')
-    })
+    setErreur(null)
+    setPhase('chargement')
+    Promise.all([api.fiches.get(ficheId), api.flashcards.list(ficheId)])
+      .then(([f, cartes]) => {
+        if (annule) return
+        setFiche(f)
+        setFlashcards(cartes)
+        // Fiche supprimée entre-temps (autre onglet, notification cliquée sur une fiche
+        // effacée) : sans cette branche, `phase` passait à 'resume' mais le rendu retombait
+        // sur `!fiche` et la vue restait bloquée sur « Chargement… » indéfiniment.
+        setPhase(f ? 'resume' : 'introuvable')
+      })
+      .catch((err) => {
+        if (annule) return
+        setErreur(messageErreur(err))
+        setPhase('introuvable')
+      })
     return () => {
       annule = true
     }
@@ -65,7 +91,17 @@ export default function ReviewView({ ficheId, onTermine, onRevisionEnregistree }
   }, [recompense])
 
   async function demarrerNotation(): Promise<void> {
-    const profil = await api.profil.get()
+    let profil: Profil
+    try {
+      profil = await api.profil.get()
+    } catch (err) {
+      // La lecture du profil n'est qu'un point de comparaison pour l'écran de fin : elle ne
+      // doit pas empêcher de réviser (l'ancienne version rejetait sans rien afficher et le
+      // bouton « Commencer » restait sans effet).
+      setErreur(messageErreur(err))
+      return
+    }
+    setErreur(null)
     setProfilAvant(profil)
     if (flashcards.length === 0) {
       setPhase('difficulte-fiche')
@@ -77,15 +113,18 @@ export default function ReviewView({ ficheId, onTermine, onRevisionEnregistree }
     }
   }
 
-  function terminerSession(profilFinal: Profil): void {
-    if (!profilAvant) return
+  function terminerSession(profilAvantSession: Profil | null, profilFinal: Profil): void {
+    // Repli sur le profil final si le profil de départ manque : mieux vaut un écran de fin
+    // sans gain affiché qu'une session bloquée sur la dernière carte, ce que faisait le
+    // `if (!profilAvant) return` précédent.
+    const reference = profilAvantSession ?? profilFinal
     setRecompense({
-      profilAvant,
+      profilAvant: reference,
       profilApres: profilFinal,
-      xpGagne: profilFinal.xp - profilAvant.xp,
-      monteeDeNiveau: profilFinal.niveau > profilAvant.niveau,
-      serieProlongee: profilFinal.serie_actuelle > profilAvant.serie_actuelle,
-      nouveauxBadges: badgesDebloquesEntre(profilAvant, profilFinal)
+      xpGagne: profilFinal.xp - reference.xp,
+      monteeDeNiveau: profilFinal.niveau > reference.niveau,
+      serieProlongee: profilFinal.serie_actuelle > reference.serie_actuelle,
+      nouveauxBadges: badgesDebloquesEntre(reference, profilFinal)
     })
     setPhase('termine')
     onRevisionEnregistree?.()
@@ -93,19 +132,25 @@ export default function ReviewView({ ficheId, onTermine, onRevisionEnregistree }
 
   async function noterCarte(difficulte: Difficulte): Promise<void> {
     if (enregistrementEnCours) return
+    const carte = flashcards[indexCarte]
+    if (!carte) return
     setEnregistrementEnCours(true)
     setDerniereNote(difficulte)
     try {
-      const { fiche: ficheMaj } = await api.revisions.recordCard(flashcards[indexCarte].id, difficulte)
+      const { fiche: ficheMaj } = await api.revisions.recordCard(carte.id, difficulte)
       const profilApres = await api.profil.get()
       setFicheApresRevision(ficheMaj)
+      setErreur(null)
 
       const dernieresCarte = indexCarte + 1 >= flashcards.length
       // Court instant pour laisser voir le retour visuel (couleur de la note) avant d'enchaîner.
       await new Promise((resolve) => setTimeout(resolve, 420))
+      // L'utilisateur a pu quitter la révision pendant cette pause : ne pas relancer un rendu
+      // sur un composant démonté.
+      if (!estMonteRef.current) return
 
       if (dernieresCarte) {
-        terminerSession(profilApres)
+        terminerSession(profilAvant, profilApres)
       } else {
         setIndexCarte((i) => i + 1)
         setReponseRevelee(false)
@@ -116,8 +161,9 @@ export default function ReviewView({ ficheId, onTermine, onRevisionEnregistree }
       // La note affichée sur la carte ne correspond à rien d'enregistré : revenir à
       // l'état "réponse révélée" pour laisser l'utilisateur réessayer.
       setDerniereNote(null)
+      setErreur(`Note non enregistrée : ${messageErreur(err)}`)
     } finally {
-      setEnregistrementEnCours(false)
+      if (estMonteRef.current) setEnregistrementEnCours(false)
     }
   }
 
@@ -128,10 +174,29 @@ export default function ReviewView({ ficheId, onTermine, onRevisionEnregistree }
       const majoree = await api.revisions.record(ficheId, difficulte)
       const profilApres = await api.profil.get()
       setFicheApresRevision(majoree)
-      terminerSession(profilApres)
+      setErreur(null)
+      terminerSession(profilAvant, profilApres)
+    } catch (err) {
+      // Symétrique de noterCarte : sans ce catch, un échec (fiche supprimée entre-temps,
+      // flashcards ajoutées depuis une autre vue) rejetait sans rien afficher et l'écran
+      // restait figé sur les trois boutons de difficulté.
+      console.error("Échec de l'enregistrement de la révision de la fiche :", err)
+      setErreur(`Note non enregistrée : ${messageErreur(err)}`)
     } finally {
-      setEnregistrementEnCours(false)
+      if (estMonteRef.current) setEnregistrementEnCours(false)
     }
+  }
+
+  if (phase === 'introuvable') {
+    return (
+      <div className="etat-vide">
+        <p>{erreur ? 'Impossible de charger cette fiche.' : 'Cette fiche n’existe plus.'}</p>
+        {erreur && <p className="message-erreur">{erreur}</p>}
+        <button className="btn btn-primaire" onClick={onTermine}>
+          Retour
+        </button>
+      </div>
+    )
   }
 
   if (phase === 'chargement' || !fiche) return <p className="etat-vide">Chargement…</p>
@@ -158,6 +223,8 @@ export default function ReviewView({ ficheId, onTermine, onRevisionEnregistree }
           <span className="jauge-etapes-remplissage" style={{ width: `${avancement * 100}%` }} />
         </div>
       )}
+
+      {erreur && phase !== 'termine' && <p className="message-erreur">{erreur}</p>}
 
       {phase === 'resume' && (
         <div className="bloc-resume">
@@ -319,7 +386,7 @@ export default function ReviewView({ ficheId, onTermine, onRevisionEnregistree }
           )}
 
           <p className="celebration-prochaine">
-            Prochaine révision le <strong>{ficheApresRevision.prochaine_revision}</strong>
+            Prochaine révision le <strong>{formaterDate(ficheApresRevision.prochaine_revision)}</strong>
             {flashcards.length === 0 && (
               <>
                 {' '}

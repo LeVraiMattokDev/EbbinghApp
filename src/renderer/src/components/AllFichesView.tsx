@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FicheAvecStatut } from '@lib/db'
 import { api } from '../api'
+import { messageErreur } from '../erreurs'
 import StatusBadge from './StatusBadge'
 import { IconeAucuneFiche } from './IconesEtatVide'
 
@@ -21,12 +22,20 @@ export default function AllFichesView({ refreshKey, onOuvrir, onReviser, onFiche
   const [recherche, setRecherche] = useState('')
   const [matiereFiltre, setMatiereFiltre] = useState(TOUTES_LES_MATIERES)
   const [tri, setTri] = useState<{ champ: ChampTri; sens: SensTri } | null>(null)
+  const [erreur, setErreur] = useState<string | null>(null)
 
   useEffect(() => {
     let annule = false
-    api.fiches.list().then((res) => {
-      if (!annule) setFiches(res)
-    })
+    setErreur(null)
+    api.fiches
+      .list()
+      .then((res) => {
+        if (!annule) setFiches(res)
+      })
+      // Sans ce catch, une lecture en échec laissait « Chargement… » affiché indéfiniment.
+      .catch((err) => {
+        if (!annule) setErreur(messageErreur(err))
+      })
     return () => {
       annule = true
     }
@@ -75,8 +84,23 @@ export default function AllFichesView({ refreshKey, onOuvrir, onReviser, onFiche
 
   async function supprimer(ficheId: number, titre: string): Promise<void> {
     if (!confirm(`Supprimer la fiche "${titre}" et toutes ses flashcards ?`)) return
-    await api.fiches.delete(ficheId)
-    onFicheSupprimee()
+    try {
+      await api.fiches.delete(ficheId)
+      setErreur(null)
+      onFicheSupprimee()
+    } catch (err) {
+      // Une suppression qui échoue laissait la fiche affichée sans aucune explication.
+      setErreur(`Suppression de « ${titre} » impossible : ${messageErreur(err)}`)
+    }
+  }
+
+  if (fiches === null && erreur !== null) {
+    return (
+      <div className="etat-vide">
+        <p>Impossible de charger la liste des fiches.</p>
+        <p className="message-erreur">{erreur}</p>
+      </div>
+    )
   }
 
   if (fiches === null) return <p className="etat-vide">Chargement…</p>
@@ -126,6 +150,8 @@ export default function AllFichesView({ refreshKey, onOuvrir, onReviser, onFiche
           ))}
         </select>
       </div>
+
+      {erreur && <p className="message-erreur">{erreur}</p>}
 
       <div className="table-fiches">
         <div className="table-fiches-entete">

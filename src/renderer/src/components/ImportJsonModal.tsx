@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-
-interface CarteImportee {
-  question: string
-  reponse: string
-}
+import { messageErreur } from '../erreurs'
+import { parserJsonFlashcards, type CarteImportee } from '../importFlashcards'
 
 interface Props {
   ficheTitre: string
@@ -35,50 +32,6 @@ Si ton outil ajoute quand même des balises \`\`\`json autour de la réponse, je
 Voici le contenu du cours :
 <colle ton texte de cours ici>`
 
-function parserJson(texte: string): { cartes: CarteImportee[] } | { erreur: string } {
-  let data: unknown
-  try {
-    data = JSON.parse(texte)
-  } catch {
-    return { erreur: "JSON invalide : vérifie que tu as bien collé uniquement le JSON, sans texte autour ni balises ```." }
-  }
-
-  let brut: unknown
-  if (Array.isArray(data)) {
-    brut = data
-  } else if (data && typeof data === 'object' && Array.isArray((data as { flashcards?: unknown }).flashcards)) {
-    brut = (data as { flashcards: unknown[] }).flashcards
-  } else {
-    return { erreur: 'Structure inattendue : attendu { "flashcards": [...] } ou directement un tableau [...].' }
-  }
-
-  const liste = brut as unknown[]
-  if (liste.length === 0) {
-    return { erreur: 'Aucune flashcard trouvée dans le JSON.' }
-  }
-
-  const cartes: CarteImportee[] = []
-  for (let i = 0; i < liste.length; i++) {
-    const item = liste[i]
-    if (
-      !item ||
-      typeof item !== 'object' ||
-      typeof (item as { question?: unknown }).question !== 'string' ||
-      typeof (item as { reponse?: unknown }).reponse !== 'string'
-    ) {
-      return { erreur: `Élément ${i + 1} invalide : chaque flashcard doit avoir "question" et "reponse" en texte.` }
-    }
-    const question = (item as { question: string }).question.trim()
-    const reponse = (item as { reponse: string }).reponse.trim()
-    if (!question || !reponse) {
-      return { erreur: `Élément ${i + 1} invalide : "question" et "reponse" ne peuvent pas être vides.` }
-    }
-    cartes.push({ question, reponse })
-  }
-
-  return { cartes }
-}
-
 export default function ImportJsonModal({ ficheTitre, onFermer, onImporter }: Props): JSX.Element {
   const [etape, setEtape] = useState<1 | 2>(1)
   const [copie, setCopie] = useState(false)
@@ -97,10 +50,25 @@ export default function ImportJsonModal({ ficheTitre, onFermer, onImporter }: Pr
   const prompt = PROMPT_IA(ficheTitre)
 
   async function copierPrompt(): Promise<void> {
-    await navigator.clipboard.writeText(prompt)
+    try {
+      await navigator.clipboard.writeText(prompt)
+    } catch (err) {
+      // Presse-papier refusé : le bouton restait muet et affichait « Copier le prompt »
+      // sans que l'utilisateur sache que rien n'avait été copié.
+      console.error('Copie du prompt impossible :', err)
+      setErreur('Copie impossible : sélectionne le texte du prompt ci-dessus et copie-le à la main.')
+      return
+    }
+    setErreur(null)
     setCopie(true)
     if (minuteurCopieRef.current) clearTimeout(minuteurCopieRef.current)
     minuteurCopieRef.current = setTimeout(() => setCopie(false), 2000)
+  }
+
+  /** Change d'étape en effaçant l'erreur de l'étape précédente (elle ne s'y applique plus). */
+  function allerEtape(cible: 1 | 2): void {
+    setErreur(null)
+    setEtape(cible)
   }
 
   function verifierJson(texte: string): void {
@@ -110,7 +78,7 @@ export default function ImportJsonModal({ ficheTitre, onFermer, onImporter }: Pr
       setCartesValides(null)
       return
     }
-    const resultat = parserJson(texte)
+    const resultat = parserJsonFlashcards(texte)
     if ('erreur' in resultat) {
       setErreur(resultat.erreur)
       setCartesValides(null)
@@ -125,6 +93,10 @@ export default function ImportJsonModal({ ficheTitre, onFermer, onImporter }: Pr
     setImportEnCours(true)
     try {
       await onImporter(cartesValides)
+    } catch (err) {
+      // L'échec d'import était avalé : la modale restait ouverte avec le message « prêtes à
+      // importer », sans qu'aucune carte n'ait été créée.
+      setErreur(`Import impossible : ${messageErreur(err)}`)
     } finally {
       setImportEnCours(false)
     }
@@ -143,14 +115,14 @@ export default function ImportJsonModal({ ficheTitre, onFermer, onImporter }: Pr
         <div className="modale-etapes">
           <button
             className={`modale-etape-tab ${etape === 1 ? 'modale-etape-tab-active' : ''}`}
-            onClick={() => setEtape(1)}
+            onClick={() => allerEtape(1)}
             type="button"
           >
             1. Copier le prompt
           </button>
           <button
             className={`modale-etape-tab ${etape === 2 ? 'modale-etape-tab-active' : ''}`}
-            onClick={() => setEtape(2)}
+            onClick={() => allerEtape(2)}
             type="button"
           >
             2. Coller le résultat
@@ -164,11 +136,12 @@ export default function ImportJsonModal({ ficheTitre, onFermer, onImporter }: Pr
               texte de cours à la fin, puis récupère le JSON généré pour l'étape 2.
             </p>
             <pre className="modale-prompt">{prompt}</pre>
+            {erreur && <p className="modale-erreur">{erreur}</p>}
             <div className="formulaire-actions">
               <button className="btn btn-primaire" onClick={() => void copierPrompt()} type="button">
                 {copie ? 'Copié !' : 'Copier le prompt'}
               </button>
-              <button className="btn btn-secondaire" onClick={() => setEtape(2)} type="button">
+              <button className="btn btn-secondaire" onClick={() => allerEtape(2)} type="button">
                 Suivant →
               </button>
             </div>
@@ -200,7 +173,7 @@ export default function ImportJsonModal({ ficheTitre, onFermer, onImporter }: Pr
               >
                 {importEnCours ? 'Import…' : 'Importer'}
               </button>
-              <button className="btn btn-discret" onClick={() => setEtape(1)} type="button">
+              <button className="btn btn-discret" onClick={() => allerEtape(1)} type="button">
                 ← Retour au prompt
               </button>
             </div>

@@ -1,5 +1,5 @@
-import { app, BrowserWindow } from 'electron'
-import { createMainWindow, getMainWindow } from './window'
+import { app, BrowserWindow, dialog } from 'electron'
+import { autoriserFermeture, createMainWindow, getMainWindow } from './window'
 import { createTray, destroyTray } from './tray'
 import { registerIpcHandlers } from './ipcHandlers'
 import { checkFichesDuesEtNotifier, demarrerVerificationPeriodique, arreterVerificationPeriodique } from './notifications'
@@ -12,8 +12,6 @@ const obtenuVerrouUnique = app.requestSingleInstanceLock()
 if (!obtenuVerrouUnique) {
   app.quit()
 } else {
-  let quitteVolontairement = false
-
   app.on('second-instance', () => {
     createMainWindow()
     const win = getMainWindow()
@@ -27,31 +25,48 @@ if (!obtenuVerrouUnique) {
   app.whenReady().then(() => {
     app.setAppUserModelId(APP_USER_MODEL_ID)
 
-    registerIpcHandlers()
+    // Une base illisible (fichier corrompu, disque plein, droits insuffisants) faisait
+    // échouer whenReady sans qu'aucune fenêtre ne s'ouvre : l'app restait invisible et
+    // sans message. On l'annonce explicitement avant de quitter.
+    try {
+      registerIpcHandlers()
+    } catch (err) {
+      dialog.showErrorBox(
+        'EbbinghApp n’a pas pu démarrer',
+        `La base de données locale n’a pas pu être ouverte.\n\n${err instanceof Error ? err.message : String(err)}`
+      )
+      autoriserFermeture()
+      app.quit()
+      return
+    }
 
-    const win = createMainWindow()
-    // Fermer via le bouton X minimise dans le system tray au lieu de quitter,
-    // pour que la vérification périodique des révisions continue en arrière-plan.
-    win.on('close', (event) => {
-      if (!quitteVolontairement) {
-        event.preventDefault()
-        win.hide()
-      }
-    })
+    // Fermer via le bouton X minimise dans le system tray au lieu de quitter (interception
+    // posée dans createMainWindow), pour que la vérification périodique continue en fond.
+    createMainWindow()
 
     createTray(() => {
-      quitteVolontairement = true
+      autoriserFermeture()
       app.quit()
     })
 
     // Vérification au lancement + toutes les heures tant que l'app tourne (fenêtre ou tray).
-    void checkFichesDuesEtNotifier()
+    checkFichesDuesEtNotifier().catch((err) => {
+      console.error('Vérification des révisions au lancement : échec', err)
+    })
     demarrerVerificationPeriodique()
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createMainWindow()
       else getMainWindow()?.show()
     })
+  }).catch((err) => {
+    // Un rejet ici passait inaperçu (promesse sans gestionnaire) et l'app restait sans fenêtre.
+    dialog.showErrorBox(
+      'EbbinghApp n’a pas pu démarrer',
+      err instanceof Error ? err.message : String(err)
+    )
+    autoriserFermeture()
+    app.quit()
   })
 
   // Intentionnellement no-op : la fenêtre est cachée (pas fermée) par le handler 'close'
@@ -59,6 +74,11 @@ if (!obtenuVerrouUnique) {
   app.on('window-all-closed', () => {})
 
   app.on('before-quit', () => {
+    // Indispensable : sans ce drapeau, un arrêt déclenché autrement que par le menu du tray
+    // (fermeture de session Windows, app.quit() ailleurs) libérait le tray et fermait la base,
+    // puis l'interception de 'close' annulait la sortie — l'app survivait avec une base fermée
+    // et tous les appels IPC échouaient ensuite.
+    autoriserFermeture()
     arreterVerificationPeriodique()
     destroyTray()
     closeDb()

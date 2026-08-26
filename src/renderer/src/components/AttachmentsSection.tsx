@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PieceJointe } from '@lib/db'
 import { api } from '../api'
+import { messageErreur } from '../erreurs'
 
 interface Props {
   ficheId: number
@@ -15,21 +16,32 @@ function formaterTaille(octets: number): string {
 export default function AttachmentsSection({ ficheId }: Props): JSX.Element {
   const [pieces, setPieces] = useState<PieceJointe[] | null>(null)
   const [enCours, setEnCours] = useState(false)
+  const [erreur, setErreur] = useState<string | null>(null)
   const ficheIdActuelRef = useRef(ficheId)
 
   async function recharger(): Promise<void> {
     const idAuMoment = ficheId
-    const liste = await api.attachments.list(idAuMoment)
-    // Ignore une réponse obsolète : l'utilisateur a navigué vers une autre fiche
-    // avant que cette requête ne se termine.
-    if (ficheIdActuelRef.current !== idAuMoment) return
-    setPieces(liste)
+    try {
+      const liste = await api.attachments.list(idAuMoment)
+      // Ignore une réponse obsolète : l'utilisateur a navigué vers une autre fiche
+      // avant que cette requête ne se termine.
+      if (ficheIdActuelRef.current !== idAuMoment) return
+      setPieces(liste)
+    } catch (err) {
+      if (ficheIdActuelRef.current !== idAuMoment) return
+      setPieces([])
+      setErreur(`Lecture des pièces jointes impossible : ${messageErreur(err)}`)
+    }
   }
 
   useEffect(() => {
     ficheIdActuelRef.current = ficheId
     setPieces(null)
+    setErreur(null)
     void recharger()
+    return () => {
+      ficheIdActuelRef.current = -1
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ficheId])
 
@@ -37,20 +49,35 @@ export default function AttachmentsSection({ ficheId }: Props): JSX.Element {
     setEnCours(true)
     try {
       await api.attachments.choisirEtAjouter(ficheId)
+      setErreur(null)
       await recharger()
+    } catch (err) {
+      // Un fichier verrouillé ou illisible ne donnait aucun retour : le bouton se
+      // réactivait simplement et la liste restait vide.
+      setErreur(`Ajout de la pièce jointe impossible : ${messageErreur(err)}`)
     } finally {
       setEnCours(false)
     }
   }
 
-  async function ouvrir(id: number): Promise<void> {
-    await api.attachments.ouvrir(id)
+  async function ouvrir(id: number, nom: string): Promise<void> {
+    try {
+      await api.attachments.ouvrir(id)
+      setErreur(null)
+    } catch (err) {
+      setErreur(`Ouverture de « ${nom} » impossible : ${messageErreur(err)}`)
+    }
   }
 
   async function supprimer(id: number, nom: string): Promise<void> {
     if (!confirm(`Supprimer la pièce jointe "${nom}" ?`)) return
-    await api.attachments.delete(id)
-    await recharger()
+    try {
+      await api.attachments.delete(id)
+      setErreur(null)
+      await recharger()
+    } catch (err) {
+      setErreur(`Suppression de « ${nom} » impossible : ${messageErreur(err)}`)
+    }
   }
 
   return (
@@ -61,6 +88,8 @@ export default function AttachmentsSection({ ficheId }: Props): JSX.Element {
           + Ajouter un fichier
         </button>
       </div>
+
+      {erreur && <p className="message-erreur">{erreur}</p>}
 
       {pieces === null && <p className="etat-vide-sous-texte">Chargement…</p>}
       {pieces !== null && pieces.length === 0 && (
@@ -74,7 +103,10 @@ export default function AttachmentsSection({ ficheId }: Props): JSX.Element {
             <p className="attachment-item-taille">{formaterTaille(piece.taille_octets)}</p>
           </div>
           <div className="attachment-item-actions">
-            <button className="btn btn-discret btn-petit" onClick={() => void ouvrir(piece.id)}>
+            <button
+              className="btn btn-discret btn-petit"
+              onClick={() => void ouvrir(piece.id, piece.nom_original)}
+            >
               Ouvrir
             </button>
             <button

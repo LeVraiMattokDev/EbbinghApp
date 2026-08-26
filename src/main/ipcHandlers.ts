@@ -1,4 +1,5 @@
 import { dialog, ipcMain, shell } from 'electron'
+import { basename } from 'path'
 import { IPC } from '@lib/ipcContract'
 import type { Difficulte } from '@lib/spacedRepetition'
 import type { NouvelEvenement, NouvelleFiche, NouvelleNote } from '@lib/db'
@@ -6,9 +7,17 @@ import { getDb } from './database'
 import { cheminPieceJointeStockee, copierFichierVersStockage, supprimerFichierStocke } from './attachments'
 import { getMainWindow } from './window'
 
+let handlersEnregistres = false
+
 /** Enregistre l'ensemble des handlers IPC (invoke/handle) exposant la DB au renderer via le preload. */
 export function registerIpcHandlers(): void {
+  // ipcMain.handle lève « Attempted to register a second handler » sur un canal déjà pris :
+  // un second appel (relance après ré-activation de l'app, refactor futur) ferait planter le
+  // démarrage. On sort simplement, les handlers en place restent valides.
+  if (handlersEnregistres) return
+
   const db = getDb()
+  handlersEnregistres = true
 
   ipcMain.handle(IPC.fichesList, () => db.listerFichesAvecStatut())
   ipcMain.handle(IPC.fichesListToday, () => db.listerFichesAujourdHui())
@@ -17,7 +26,15 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.fichesUpdate, (_event, id: number, input: Partial<NouvelleFiche>) =>
     db.modifierFiche(id, input)
   )
-  ipcMain.handle(IPC.fichesDelete, (_event, id: number) => db.supprimerFiche(id))
+  ipcMain.handle(IPC.fichesDelete, (_event, id: number) => {
+    // ON DELETE CASCADE efface les lignes `pieces_jointes` de la fiche, mais pas les fichiers
+    // copiés dans le dossier `attachments` : sans ce nettoyage préalable ils restaient sur le
+    // disque indéfiniment, sans plus aucune ligne en base pour les retrouver.
+    for (const piece of db.listerPiecesJointes(id)) {
+      supprimerFichierStocke(piece.nom_stocke)
+    }
+    db.supprimerFiche(id)
+  })
 
   ipcMain.handle(IPC.flashcardsList, (_event, ficheId: number) => db.listerFlashcards(ficheId))
   ipcMain.handle(IPC.flashcardsCreate, (_event, ficheId: number, question: string, reponse: string) =>
@@ -49,14 +66,42 @@ export function registerIpcHandlers(): void {
     }
     const resultat = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
     if (resultat.canceled) return []
-    const fichiers = resultat.filePaths.map((chemin) => copierFichierVersStockage(chemin))
-    return db.ajouterPiecesJointesEnMasse(ficheId, fichiers)
+
+    // Copie fichier par fichier : si l'un échoue (verrouillé par une autre application, droits
+    // insuffisants, disque plein), les autres sont tout de même attachés. L'ancienne version
+    // faisait échouer tout l'ajout et laissait sur le disque les fichiers déjà copiés.
+    const fichiers: ReturnType<typeof copierFichierVersStockage>[] = []
+    const echecs: string[] = []
+    for (const chemin of resultat.filePaths) {
+      try {
+        fichiers.push(copierFichierVersStockage(chemin))
+      } catch (err) {
+        console.error(`Copie de la pièce jointe impossible : ${chemin}`, err)
+        echecs.push(basename(chemin))
+      }
+    }
+
+    const ajoutees = fichiers.length > 0 ? db.ajouterPiecesJointesEnMasse(ficheId, fichiers) : []
+    if (echecs.length > 0) {
+      const liste = echecs.join(', ')
+      if (ajoutees.length === 0) throw new Error(`Impossible de copier : ${liste}`)
+      const avertissement: Electron.MessageBoxOptions = {
+        type: 'warning',
+        title: 'Pièces jointes partiellement ajoutées',
+        message: `Ces fichiers n'ont pas pu être copiés : ${liste}`
+      }
+      void (win ? dialog.showMessageBox(win, avertissement) : dialog.showMessageBox(avertissement))
+    }
+    return ajoutees
   })
   ipcMain.handle(IPC.attachmentsList, (_event, ficheId: number) => db.listerPiecesJointes(ficheId))
   ipcMain.handle(IPC.attachmentsOuvrir, async (_event, id: number) => {
     const piece = db.obtenirPieceJointe(id)
-    if (!piece) return
-    await shell.openPath(cheminPieceJointeStockee(piece.nom_stocke))
+    if (!piece) throw new Error('Pièce jointe introuvable.')
+    // shell.openPath ne rejette pas : il renvoie un message d'erreur non vide. Sans ce test,
+    // cliquer sur « Ouvrir » pour un fichier disparu du disque ne faisait strictement rien.
+    const erreur = await shell.openPath(cheminPieceJointeStockee(piece.nom_stocke))
+    if (erreur) throw new Error(`Impossible d'ouvrir « ${piece.nom_original} » : ${erreur}`)
   })
   ipcMain.handle(IPC.attachmentsDelete, (_event, id: number) => {
     const piece = db.obtenirPieceJointe(id)

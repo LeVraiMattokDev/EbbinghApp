@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import type { Evenement, FicheAvecStatut, NouvelEvenement } from '@lib/db'
 import { versDateISO } from '@lib/spacedRepetition'
 import { api } from '../api'
+import { messageErreur } from '../erreurs'
 
 interface Props {
   evenement?: Evenement
@@ -55,6 +56,10 @@ export default function EvenementModal({ evenement, fiches, dateParDefaut, onFer
         await api.evenements.create(input)
       }
       onEnregistre()
+    } catch (err) {
+      // Sans ce catch, un échec fermait le bouton « Enregistrement… » sans rien dire et
+      // l'événement n'apparaissait nulle part.
+      setErreur(`Enregistrement impossible : ${messageErreur(err)}`)
     } finally {
       setEnCours(false)
     }

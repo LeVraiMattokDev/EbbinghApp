@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api } from '../api'
+import { messageErreur } from '../erreurs'
 
 interface Props {
   onCreee: (ficheId: number) => void
@@ -16,13 +17,20 @@ export default function CreateFicheView({ onCreee }: Props): JSX.Element {
 
   useEffect(() => {
     let annule = false
-    api.fiches.list().then((res) => {
-      if (annule) return
-      const valeurs = Array.from(new Set(res.map((f) => f.cours).filter((c): c is string => Boolean(c)))).sort(
-        (a, b) => a.localeCompare(b, 'fr')
-      )
-      setMatieresExistantes(valeurs)
-    })
+    api.fiches
+      .list()
+      .then((res) => {
+        if (annule) return
+        const valeurs = Array.from(new Set(res.map((f) => f.cours).filter((c): c is string => Boolean(c)))).sort(
+          (a, b) => a.localeCompare(b, 'fr')
+        )
+        setMatieresExistantes(valeurs)
+      })
+      // Suggestions de matières indisponibles : le formulaire reste utilisable tel quel,
+      // inutile d'alarmer l'utilisateur, mais le rejet ne doit pas rester non géré.
+      .catch((err) => {
+        console.error('Lecture des matières existantes impossible :', err)
+      })
     return () => {
       annule = true
     }
@@ -39,6 +47,10 @@ export default function CreateFicheView({ onCreee }: Props): JSX.Element {
     try {
       const fiche = await api.fiches.create({ titre: titre.trim(), cours: cours.trim(), pages: pages.trim(), resume })
       onCreee(fiche.id)
+    } catch (err) {
+      // Sans ce catch, une création en échec laissait le formulaire tel quel, sans message :
+      // impossible de savoir si la fiche avait été enregistrée ou non.
+      setErreur(`Création impossible : ${messageErreur(err)}`)
     } finally {
       setEnCours(false)
     }

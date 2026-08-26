@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Evenement, FicheAvecStatut } from '@lib/db'
 import { depuisDateISO, versDateISO } from '@lib/spacedRepetition'
 import { api } from '../api'
+import { messageErreur } from '../erreurs'
 import StatusBadge from './StatusBadge'
 import EvenementModal from './EvenementModal'
 import CalendrierMensuel from './CalendrierMensuel'
@@ -37,19 +38,64 @@ export default function PlanningView({ refreshKey, onOuvrirFiche }: Props): JSX.
   const [evenementEnEdition, setEvenementEnEdition] = useState<Evenement | null>(null)
   const [dateCreationParDefaut, setDateCreationParDefaut] = useState<string | undefined>(undefined)
   const [vue, setVue] = useState<VuePlanning>('agenda')
+  const [erreur, setErreur] = useState<string | null>(null)
+  // Numéro de la dernière requête lancée : une réponse plus ancienne qui arriverait après une
+  // plus récente (suppression puis rechargement enchaînés rapidement) doit être ignorée.
+  const requeteRef = useRef(0)
 
   async function recharger(): Promise<void> {
-    const [f, e] = await Promise.all([api.fiches.list(), api.evenements.list()])
-    setFiches(f)
-    setEvenements(e)
+    const numero = ++requeteRef.current
+    try {
+      const [f, e] = await Promise.all([api.fiches.list(), api.evenements.list()])
+      if (numero !== requeteRef.current) return
+      setErreur(null)
+      setFiches(f)
+      setEvenements(e)
+    } catch (err) {
+      // Sans ce catch, la vue restait bloquée sur « Chargement… ».
+      if (numero !== requeteRef.current) return
+      setErreur(messageErreur(err))
+      setFiches((precedent) => precedent ?? [])
+      setEvenements((precedent) => precedent ?? [])
+    }
   }
 
   useEffect(() => {
     void recharger()
+    return () => {
+      // Neutralise les réponses en vol au démontage.
+      requeteRef.current++
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshKey])
 
-  const todayISO = versDateISO(new Date())
+  const [todayISO, setTodayISO] = useState(() => versDateISO(new Date()))
+
+  // L'app peut rester ouverte (ou en veille dans la barre système) au-delà de minuit : sans
+  // ce réveil, "Aujourd'hui" continuait de désigner la veille jusqu'au prochain changement
+  // d'onglet, et le suivi de jour de CalendrierMensuel ne se déclenchait jamais.
+  useEffect(() => {
+    let minuteur: ReturnType<typeof setTimeout>
+    function programmerProchainMinuit(): void {
+      const maintenant = new Date()
+      const minuit = new Date(
+        maintenant.getFullYear(),
+        maintenant.getMonth(),
+        maintenant.getDate() + 1,
+        0,
+        0,
+        5
+      )
+      minuteur = setTimeout(() => {
+        setTodayISO(versDateISO(new Date()))
+        void recharger()
+        programmerProchainMinuit()
+      }, minuit.getTime() - maintenant.getTime())
+    }
+    programmerProchainMinuit()
+    return () => clearTimeout(minuteur)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const ficheParId = useMemo(() => {
     const map = new Map<number, FicheAvecStatut>()
@@ -105,7 +151,12 @@ export default function PlanningView({ refreshKey, onOuvrirFiche }: Props): JSX.
 
   async function supprimer(ev: Evenement): Promise<void> {
     if (!confirm(`Supprimer l'événement "${ev.titre}" ?`)) return
-    await api.evenements.delete(ev.id)
+    try {
+      await api.evenements.delete(ev.id)
+    } catch (err) {
+      setErreur(`Suppression de « ${ev.titre} » impossible : ${messageErreur(err)}`)
+      return
+    }
     await recharger()
   }
 
@@ -197,6 +248,8 @@ export default function PlanningView({ refreshKey, onOuvrirFiche }: Props): JSX.
           </button>
         </div>
       </div>
+
+      {erreur && <p className="message-erreur">{erreur}</p>}
 
       {totalElements === 0 && vue === 'agenda' ? (
         <div className="etat-vide">

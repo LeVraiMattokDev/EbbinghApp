@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Fiche, Flashcard } from '@lib/db'
 import { depuisDateISO } from '@lib/spacedRepetition'
 import { api } from '../api'
+import { messageErreur } from '../erreurs'
 import AttachmentsSection from './AttachmentsSection'
 import ImportJsonModal from './ImportJsonModal'
 
@@ -23,46 +24,86 @@ export default function FicheDetailView({ ficheId, onReviser, onRetour }: Props)
   const [question, setQuestion] = useState('')
   const [reponse, setReponse] = useState('')
   const [modaleImportOuverte, setModaleImportOuverte] = useState(false)
+  const [erreur, setErreur] = useState<string | null>(null)
+  const [erreurChargement, setErreurChargement] = useState<string | null>(null)
   const ficheIdActuelRef = useRef(ficheId)
 
   async function recharger(): Promise<void> {
     const idAuMoment = ficheId
-    const [f, cartes] = await Promise.all([api.fiches.get(idAuMoment), api.flashcards.list(idAuMoment)])
-    // Ignore une réponse obsolète : l'utilisateur a navigué vers une autre fiche
-    // avant que cette requête ne se termine.
-    if (ficheIdActuelRef.current !== idAuMoment) return
-    setFiche(f ?? undefined)
-    setFlashcards(cartes)
+    try {
+      const [f, cartes] = await Promise.all([api.fiches.get(idAuMoment), api.flashcards.list(idAuMoment)])
+      // Ignore une réponse obsolète : l'utilisateur a navigué vers une autre fiche
+      // avant que cette requête ne se termine.
+      if (ficheIdActuelRef.current !== idAuMoment) return
+      setErreurChargement(null)
+      setFiche(f ?? undefined)
+      setFlashcards(cartes)
+    } catch (err) {
+      // Sans ce catch, un échec de lecture laissait la vue bloquée sur « Chargement… ».
+      if (ficheIdActuelRef.current !== idAuMoment) return
+      setErreurChargement(messageErreur(err))
+    }
   }
 
   useEffect(() => {
     ficheIdActuelRef.current = ficheId
     setFiche(null)
+    setErreur(null)
+    setErreurChargement(null)
     void recharger()
+    // Au démontage, neutralise la référence : une réponse arrivant après coup ne doit plus
+    // mettre à jour l'état d'un composant qui n'est plus affiché.
+    return () => {
+      ficheIdActuelRef.current = -1
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ficheId])
 
   async function ajouterFlashcard(e: FormEvent): Promise<void> {
     e.preventDefault()
     if (!question.trim() || !reponse.trim()) return
-    await api.flashcards.create(ficheId, question.trim(), reponse.trim())
-    setQuestion('')
-    setReponse('')
-    await recharger()
+    try {
+      await api.flashcards.create(ficheId, question.trim(), reponse.trim())
+      setErreur(null)
+      setQuestion('')
+      setReponse('')
+      await recharger()
+    } catch (err) {
+      // L'ajout échouait en silence : le formulaire se vidait comme si la carte existait.
+      setErreur(`Ajout de la flashcard impossible : ${messageErreur(err)}`)
+    }
   }
 
   async function supprimerFlashcard(id: number, question: string): Promise<void> {
     if (!confirm(`Supprimer la flashcard "${question}" ?`)) return
-    await api.flashcards.delete(id)
-    await recharger()
+    try {
+      await api.flashcards.delete(id)
+      setErreur(null)
+      await recharger()
+    } catch (err) {
+      setErreur(`Suppression de la flashcard impossible : ${messageErreur(err)}`)
+    }
   }
 
   async function importerFlashcards(cartes: { question: string; reponse: string }[]): Promise<void> {
+    // Volontairement sans try/catch : ImportJsonModal affiche l'erreur dans la modale et
+    // garde le JSON collé, pour que l'utilisateur puisse réessayer sans tout recoller.
     await api.flashcards.createMany(ficheId, cartes)
     setModaleImportOuverte(false)
     await recharger()
   }
 
+  if (erreurChargement !== null) {
+    return (
+      <div className="etat-vide">
+        <p>Impossible de charger cette fiche.</p>
+        <p className="message-erreur">{erreurChargement}</p>
+        <button className="btn btn-discret" onClick={onRetour}>
+          ← Retour
+        </button>
+      </div>
+    )
+  }
   if (fiche === null) return <p className="etat-vide">Chargement…</p>
   if (fiche === undefined) return <p className="etat-vide">Fiche introuvable.</p>
 
@@ -114,6 +155,8 @@ export default function FicheDetailView({ ficheId, onReviser, onRetour }: Props)
             </button>
           </div>
         ))}
+
+        {erreur && <p className="message-erreur">{erreur}</p>}
 
         <form className="formulaire-flashcard" onSubmit={(e) => void ajouterFlashcard(e)}>
           <input

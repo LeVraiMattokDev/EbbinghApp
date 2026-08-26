@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import type { FicheAvecStatut, Note, NouvelleNote } from '@lib/db'
+import { messageErreur } from '../erreurs'
 
 interface Props {
   note?: Note
@@ -29,6 +30,10 @@ export default function NoteEditorModal({ note, fiches, onFermer, onEnregistrer 
         contenu,
         fiche_id: ficheId ? Number(ficheId) : null
       })
+    } catch (err) {
+      // L'échec d'enregistrement était avalé : la modale restait ouverte sans explication,
+      // laissant croire à un simple bug d'affichage alors que la note n'était pas écrite.
+      setErreur(`Enregistrement impossible : ${messageErreur(err)}`)
     } finally {
       setEnCours(false)
     }
