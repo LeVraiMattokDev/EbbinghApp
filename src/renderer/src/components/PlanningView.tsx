@@ -4,6 +4,7 @@ import { api } from '../api'
 import StatusBadge from './StatusBadge'
 import EvenementModal from './EvenementModal'
 import CalendrierMensuel from './CalendrierMensuel'
+import IconeEvenement from './IconeEvenement'
 
 interface Props {
   refreshKey: number
@@ -148,7 +149,9 @@ export default function PlanningView({ refreshKey, onOuvrirFiche }: Props): JSX.
             const ficheLiee = ev.fiche_id !== null ? ficheParId.get(ev.fiche_id) : undefined
             return (
               <div className="agenda-item agenda-item-evenement" key={`ev-${ev.id}`}>
-                <span className="agenda-item-icone">📌</span>
+                <span className="agenda-item-icone">
+                  <IconeEvenement />
+                </span>
                 <div className="agenda-item-corps">
                   <p className="agenda-item-titre">
                     {ev.titre}

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { Evenement, FicheAvecStatut } from '@lib/db'
 import StatusBadge from './StatusBadge'
+import IconeEvenement from './IconeEvenement'
 
 export interface JourAgenda {
   dateISO: string
@@ -189,7 +190,9 @@ export default function CalendrierMensuel({
             const ficheLiee = ev.fiche_id !== null ? ficheParId.get(ev.fiche_id) : undefined
             return (
               <div className="agenda-item agenda-item-evenement" key={`ev-${ev.id}`}>
-                <span className="agenda-item-icone">📌</span>
+                <span className="agenda-item-icone">
+                  <IconeEvenement />
+                </span>
                 <div className="agenda-item-corps">
                   <p className="agenda-item-titre">
                     {ev.titre}

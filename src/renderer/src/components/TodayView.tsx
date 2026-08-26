@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { FicheAvecStatut } from '@lib/db'
 import { api } from '../api'
 import StatusBadge from './StatusBadge'
+import { IconeToutEstAJour } from './IconesEtatVide'
 
 interface Props {
   refreshKey: number
@@ -38,9 +39,7 @@ export default function TodayView({ refreshKey, onReviser }: Props): JSX.Element
   if (fiches.length === 0) {
     return (
       <div className="etat-vide">
-        <div className="etat-vide-illustration" aria-hidden="true">
-          🎉
-        </div>
+        <IconeToutEstAJour className="etat-vide-illustration" />
         <p>Aucune fiche à réviser aujourd'hui.</p>
         <p className="etat-vide-sous-texte">Reviens plus tard, ou crée une nouvelle fiche.</p>
       </div>

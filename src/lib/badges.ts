@@ -9,6 +9,19 @@ export type CategorieBadge = 'serie' | 'niveau' | 'xp' | 'combo'
 /** Une seule dimension du profil, utilisée soit comme seuil simple, soit comme brique d'un badge combo. */
 type Dimension = 'serie' | 'niveau' | 'xp'
 
+/** Identifiants du petit système d'icônes SVG des succès (voir components/IconeBadge.tsx). */
+export type IdIconeBadge =
+  | 'pousse'
+  | 'flamme'
+  | 'racines'
+  | 'pas'
+  | 'sommet'
+  | 'drapeau'
+  | 'bourse'
+  | 'couronne'
+  | 'eclair'
+  | 'medaille'
+
 interface ConditionCombo {
   dimension: Dimension
   seuil: number
@@ -18,7 +31,7 @@ export interface Badge {
   id: string
   libelle: string
   description: string
-  icone: string
+  icone: IdIconeBadge
   categorie: CategorieBadge
   seuil: number
   /**
@@ -49,7 +62,7 @@ export const BADGES: Badge[] = [
     id: 'serie-3',
     libelle: 'Première pousse',
     description: '3 jours de révision consécutifs',
-    icone: '🌱',
+    icone: 'pousse',
     categorie: 'serie',
     seuil: 3
   },
@@ -57,7 +70,7 @@ export const BADGES: Badge[] = [
     id: 'serie-7',
     libelle: 'Flamme vive',
     description: '7 jours de révision consécutifs',
-    icone: '🔥',
+    icone: 'flamme',
     categorie: 'serie',
     seuil: 7
   },
@@ -65,7 +78,7 @@ export const BADGES: Badge[] = [
     id: 'serie-30',
     libelle: 'Racines profondes',
     description: '30 jours de révision consécutifs',
-    icone: '🌳',
+    icone: 'racines',
     categorie: 'serie',
     seuil: 30
   },
@@ -75,7 +88,7 @@ export const BADGES: Badge[] = [
     id: 'niveau-3',
     libelle: 'Premiers pas',
     description: 'Atteindre le niveau 3',
-    icone: '🥾',
+    icone: 'pas',
     categorie: 'niveau',
     seuil: 3
   },
@@ -83,7 +96,7 @@ export const BADGES: Badge[] = [
     id: 'niveau-10',
     libelle: 'Point de vue',
     description: 'Atteindre le niveau 10',
-    icone: '🏔️',
+    icone: 'sommet',
     categorie: 'niveau',
     seuil: 10
   },
@@ -91,7 +104,7 @@ export const BADGES: Badge[] = [
     id: 'niveau-25',
     libelle: 'Sommet conquis',
     description: 'Atteindre le niveau 25',
-    icone: '🚩',
+    icone: 'drapeau',
     categorie: 'niveau',
     seuil: 25
   },
@@ -101,7 +114,7 @@ export const BADGES: Badge[] = [
     id: 'xp-500',
     libelle: 'Bourse bien garnie',
     description: 'Cumuler 500 XP',
-    icone: '💰',
+    icone: 'bourse',
     categorie: 'xp',
     seuil: 500
   },
@@ -109,7 +122,7 @@ export const BADGES: Badge[] = [
     id: 'xp-2000',
     libelle: 'Trésor de guerre',
     description: 'Cumuler 2000 XP',
-    icone: '👑',
+    icone: 'couronne',
     categorie: 'xp',
     seuil: 2000
   },
@@ -120,7 +133,7 @@ export const BADGES: Badge[] = [
     id: 'combo-elan',
     libelle: 'Élan constant',
     description: 'Niveau 5 et série de 7 jours en même temps',
-    icone: '⚡',
+    icone: 'eclair',
     categorie: 'combo',
     seuil: 7,
     conditions: [
@@ -132,7 +145,7 @@ export const BADGES: Badge[] = [
     id: 'combo-legende',
     libelle: 'Légende de la révision',
     description: '2000 XP et série de 30 jours en même temps',
-    icone: '🌟',
+    icone: 'medaille',
     categorie: 'combo',
     seuil: 2000,
     conditions: [

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { FicheAvecStatut } from '@lib/db'
 import { api } from '../api'
 import StatusBadge from './StatusBadge'
+import { IconeAucuneFiche } from './IconesEtatVide'
 
 interface Props {
   refreshKey: number
@@ -83,9 +84,7 @@ export default function AllFichesView({ refreshKey, onOuvrir, onReviser, onFiche
   if (fiches.length === 0) {
     return (
       <div className="etat-vide">
-        <div className="etat-vide-illustration" aria-hidden="true">
-          📚
-        </div>
+        <IconeAucuneFiche className="etat-vide-illustration" />
         <p>Aucune fiche pour l'instant.</p>
         <p className="etat-vide-sous-texte">Crée ta première fiche pour commencer à réviser.</p>
       </div>

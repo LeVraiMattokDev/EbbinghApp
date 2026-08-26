@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Profil } from '@lib/db'
 import { progressionNiveau, xpRequisPourNiveau } from '@lib/gamification'
 import { evaluerBadges, prochainBadge } from '@lib/badges'
+import IconeBadge from './IconeBadge'
 
 interface Props {
   profil: Profil | null
@@ -154,7 +155,9 @@ export default function ProgressionWidget({ profil }: Props): JSX.Element | null
 
           {suivant && (
             <div className="panneau-objectif">
-              <span className="objectif-icone">{suivant.icone}</span>
+              <span className="objectif-icone">
+                <IconeBadge id={suivant.icone} />
+              </span>
               <div className="objectif-texte">
                 <p className="objectif-titre">Prochain succès : {suivant.libelle}</p>
                 <p className="objectif-detail">
@@ -173,7 +176,9 @@ export default function ProgressionWidget({ profil }: Props): JSX.Element | null
                   className={badge.obtenu ? 'badge-succes badge-succes-obtenu' : 'badge-succes'}
                   title={`${badge.libelle} — ${badge.description}`}
                 >
-                  <span className="badge-succes-icone">{badge.icone}</span>
+                  <span className="badge-succes-icone">
+                    <IconeBadge id={badge.icone} />
+                  </span>
                   <span className="badge-succes-libelle">{badge.libelle}</span>
                 </div>
               ))}

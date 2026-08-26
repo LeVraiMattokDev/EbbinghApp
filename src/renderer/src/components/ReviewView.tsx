@@ -5,6 +5,7 @@ import { progressionNiveau, xpRequisPourNiveau } from '@lib/gamification'
 import { badgesDebloquesEntre, type BadgeEvalue } from '@lib/badges'
 import { api } from '../api'
 import { AnneauNiveau, Flamme } from './ProgressionWidget'
+import IconeBadge from './IconeBadge'
 
 interface Props {
   ficheId: number
@@ -302,7 +303,9 @@ export default function ReviewView({ ficheId, onTermine, onRevisionEnregistree }
               <div className="grille-badges">
                 {recompense.nouveauxBadges.map((badge) => (
                   <div key={badge.id} className="badge-succes badge-succes-obtenu badge-succes-nouveau">
-                    <span className="badge-succes-icone">{badge.icone}</span>
+                    <span className="badge-succes-icone">
+                      <IconeBadge id={badge.icone} />
+                    </span>
                     <span className="badge-succes-libelle">{badge.libelle}</span>
                   </div>
                 ))}
