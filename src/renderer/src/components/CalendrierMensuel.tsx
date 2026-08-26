@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Evenement, FicheAvecStatut } from '@lib/db'
+import { depuisDateISO, versDateISO } from '@lib/spacedRepetition'
 import StatusBadge from './StatusBadge'
 import IconeEvenement from './IconeEvenement'
 
@@ -23,18 +24,6 @@ const NOMS_JOURS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim']
 
 const FORMAT_MOIS_ANNEE = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' })
 const FORMAT_COURT = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' })
-
-function versDateISO(date: Date): string {
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, '0')
-  const d = String(date.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
-}
-
-function depuisDateISO(iso: string): Date {
-  const [y, m, d] = iso.split('-').map(Number)
-  return new Date(y, m - 1, d)
-}
 
 function formaterMoisAnnee(date: Date): string {
   const libelle = FORMAT_MOIS_ANNEE.format(date)
@@ -61,6 +50,23 @@ export default function CalendrierMensuel({
   const aujourdhui = depuisDateISO(todayISO)
   const [moisAffiche, setMoisAffiche] = useState(() => new Date(aujourdhui.getFullYear(), aujourdhui.getMonth(), 1))
   const [jourSelectionne, setJourSelectionne] = useState(todayISO)
+  const todayISOPrecedentRef = useRef(todayISO)
+
+  // Si le composant reste monté au-delà de minuit (app en arrière-plan via la barre des
+  // tâches), todayISO change : suivre "aujourd'hui" seulement si l'utilisateur n'a pas
+  // déjà navigué vers un autre jour/mois entre-temps.
+  useEffect(() => {
+    const precedent = todayISOPrecedentRef.current
+    if (todayISO !== precedent) {
+      if (jourSelectionne === precedent) setJourSelectionne(todayISO)
+      const moisPrecedent = depuisDateISO(precedent)
+      if (moisAffiche.getFullYear() === moisPrecedent.getFullYear() && moisAffiche.getMonth() === moisPrecedent.getMonth()) {
+        setMoisAffiche(new Date(aujourdhui.getFullYear(), aujourdhui.getMonth(), 1))
+      }
+      todayISOPrecedentRef.current = todayISO
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [todayISO])
 
   const semaines = useMemo(() => {
     const premierJourMois = new Date(moisAffiche.getFullYear(), moisAffiche.getMonth(), 1)

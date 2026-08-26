@@ -1,7 +1,20 @@
 import Database from 'better-sqlite3'
 // Le contenu du schéma est inliné au build (chaîne brute) par Vite/electron-vite.
 import schemaSql from './schema.sql?raw'
-import { calculerProchaineRevision, joursAvantRevision, statutFiche, type Difficulte, type StatutFiche } from './spacedRepetition'
+import {
+  calculerProchaineRevision,
+  depuisDateISO,
+  joursAvantRevision,
+  statutFiche,
+  versDateISO,
+  type Difficulte,
+  type StatutFiche
+} from './spacedRepetition'
+// Ré-exportées pour compatibilité : le reste du code (main process, tests) les importe
+// historiquement depuis '@lib/db'. Ne PAS les redéfinir ici — elles doivent rester dans
+// spacedRepetition.ts (pur, sans dépendance Node) pour que le renderer puisse les
+// importer sans jamais tirer better-sqlite3 dans son bundle.
+export { versDateISO, depuisDateISO }
 import { calculerNiveau, calculerSerie, xpBonusSerie, xpPourDifficulte } from './gamification'
 
 export interface Fiche {
@@ -99,20 +112,6 @@ export interface Profil {
   serie_actuelle: number
   meilleure_serie: number
   derniere_activite: string | null
-}
-
-/** Formate une Date en 'YYYY-MM-DD' (granularité jour, utilisée pour toutes les dates métier). */
-export function versDateISO(date: Date): string {
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, '0')
-  const d = String(date.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
-}
-
-/** Parse une date 'YYYY-MM-DD' (locale, sans décalage de fuseau). */
-export function depuisDateISO(iso: string): Date {
-  const [y, m, d] = iso.split('-').map(Number)
-  return new Date(y, m - 1, d)
 }
 
 export class EbbinghDB {
@@ -313,6 +312,31 @@ export class EbbinghDB {
     return this.db.prepare('SELECT * FROM pieces_jointes WHERE id = ?').get(result.lastInsertRowid) as PieceJointe
   }
 
+  /** Insertion en masse (import de plusieurs fichiers à la fois via le sélecteur natif). */
+  ajouterPiecesJointesEnMasse(
+    ficheId: number,
+    pieces: { nomOriginal: string; nomStocke: string; typeMime: string; tailleOctets: number }[],
+    aujourdHui: Date = new Date()
+  ): PieceJointe[] {
+    const dateISO = versDateISO(aujourdHui)
+    const ids: (number | bigint)[] = []
+    const inserer = this.db.transaction(
+      (liste: { nomOriginal: string; nomStocke: string; typeMime: string; tailleOctets: number }[]) => {
+        const stmt = this.db.prepare(`
+          INSERT INTO pieces_jointes (fiche_id, nom_original, nom_stocke, type_mime, taille_octets, date_ajout)
+          VALUES (?, ?, ?, ?, ?, ?)
+        `)
+        for (const p of liste) {
+          const result = stmt.run(ficheId, p.nomOriginal, p.nomStocke, p.typeMime, p.tailleOctets, dateISO)
+          ids.push(result.lastInsertRowid)
+        }
+      }
+    )
+    inserer(pieces)
+    const stmtSelect = this.db.prepare('SELECT * FROM pieces_jointes WHERE id = ?')
+    return ids.map((id) => stmtSelect.get(id) as PieceJointe)
+  }
+
   listerPiecesJointes(ficheId: number): PieceJointe[] {
     return this.db
       .prepare('SELECT * FROM pieces_jointes WHERE fiche_id = ? ORDER BY id ASC')
@@ -432,7 +456,10 @@ export class EbbinghDB {
       derniereActivite,
       aujourdHui
     )
-    const bonusSerie = xpBonusSerie(serieActuelle)
+    // Le bonus de série est documenté "par jour" (voir gamification.ts) : ne l'ajouter
+    // qu'à la première activité du jour, pas à chaque carte/fiche notée dans la session.
+    const premiereActiviteDuJour = profil.derniere_activite?.slice(0, 10) !== versDateISO(aujourdHui)
+    const bonusSerie = premiereActiviteDuJour ? xpBonusSerie(serieActuelle) : 0
     const nouveauXp = profil.xp + montant + bonusSerie
     const nouveauNiveau = calculerNiveau(nouveauXp)
 
@@ -459,6 +486,11 @@ export class EbbinghDB {
   enregistrerRevision(ficheId: number, difficulte: Difficulte, aujourdHui: Date = new Date()): Fiche {
     const fiche = this.obtenirFiche(ficheId)
     if (!fiche) throw new Error(`Fiche introuvable: ${ficheId}`)
+    if (this.listerFlashcards(ficheId).length > 0) {
+      throw new Error(
+        `enregistrerRevision: fiche ${ficheId} a des flashcards, utiliser enregistrerRevisionCarte pour chacune`
+      )
+    }
 
     const { intervalleJours, prochaineRevision } = calculerProchaineRevision(
       fiche.intervalle_actuel,

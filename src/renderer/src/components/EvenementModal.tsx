@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import type { Evenement, FicheAvecStatut, NouvelEvenement } from '@lib/db'
+import { versDateISO } from '@lib/spacedRepetition'
 import { api } from '../api'
 
 interface Props {
@@ -8,13 +9,6 @@ interface Props {
   dateParDefaut?: string
   onFermer: () => void
   onEnregistre: () => void
-}
-
-function versDateISO(date: Date): string {
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, '0')
-  const d = String(date.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
 }
 
 export default function EvenementModal({ evenement, fiches, dateParDefaut, onFermer, onEnregistre }: Props): JSX.Element {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Evenement, FicheAvecStatut } from '@lib/db'
+import { depuisDateISO, versDateISO } from '@lib/spacedRepetition'
 import { api } from '../api'
 import StatusBadge from './StatusBadge'
 import EvenementModal from './EvenementModal'
@@ -18,18 +19,6 @@ interface JourAgenda {
 }
 
 type VuePlanning = 'agenda' | 'calendrier'
-
-function versDateISO(date: Date): string {
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, '0')
-  const d = String(date.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
-}
-
-function depuisDateISO(iso: string): Date {
-  const [y, m, d] = iso.split('-').map(Number)
-  return new Date(y, m - 1, d)
-}
 
 const FORMAT_COURT = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' })
 

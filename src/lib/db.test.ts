@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { EbbinghDB, versDateISO } from './db'
+import { xpBonusSerie, xpPourDifficulte } from './gamification'
 
 const REF = new Date(2026, 0, 1)
 
@@ -116,6 +117,24 @@ describe('EbbinghDB', () => {
     db.enregistrerRevision(fiche.id, 'moyen', troisJoursPlusTard)
     expect(db.obtenirProfil().serie_actuelle).toBe(1)
     expect(db.obtenirProfil().meilleure_serie).toBe(2)
+  })
+
+  it('le bonus de série n\'est attribué qu\'une fois par jour, pas par carte notée', () => {
+    const fiche = db.creerFiche({ titre: 'A', cours: '', pages: '', resume: '' }, REF)
+    const c1 = db.ajouterFlashcard(fiche.id, 'Q1', 'R1', REF)
+    const c2 = db.ajouterFlashcard(fiche.id, 'Q2', 'R2', REF)
+    const c3 = db.ajouterFlashcard(fiche.id, 'Q3', 'R3', REF)
+
+    db.enregistrerRevisionCarte(c1.id, 'moyen', REF)
+    db.enregistrerRevisionCarte(c2.id, 'moyen', REF)
+    db.enregistrerRevisionCarte(c3.id, 'moyen', REF)
+
+    // Le bonus (xpBonusSerie(1) = 1) ne doit s'appliquer qu'à la première carte du jour,
+    // pas aux 3 : sinon une session à N cartes gonflerait l'XP proportionnellement à N
+    // plutôt qu'à la régularité (voir la régression corrigée dans ajouterXp()).
+    const attendu = xpPourDifficulte('moyen') * 3 + xpBonusSerie(1)
+    expect(db.obtenirProfil().xp).toBe(attendu)
+    expect(db.obtenirProfil().serie_actuelle).toBe(1)
   })
 
   it('gère les pièces jointes (ajout, liste, suppression)', () => {

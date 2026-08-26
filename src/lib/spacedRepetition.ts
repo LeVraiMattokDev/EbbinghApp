@@ -88,6 +88,27 @@ export function joursAvantRevision(prochaineRevision: Date, aujourdHui: Date = n
   return Math.round((j2.getTime() - j1.getTime()) / msParJour)
 }
 
+/**
+ * Formate une Date en 'YYYY-MM-DD' (granularité jour, utilisée pour toutes les dates
+ * métier). Vit ici (module pur, sans dépendance Node) plutôt que dans db.ts pour que
+ * le renderer puisse l'utiliser sans embarquer better-sqlite3 dans son bundle — voir
+ * la régression corrigée où CalendrierMensuel/PlanningView/EvenementModal/
+ * FicheDetailView important ces fonctions depuis '@lib/db' faisaient planter l'app au
+ * démarrage (module Node natif tiré dans le processus renderer).
+ */
+export function versDateISO(date: Date): string {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+/** Parse une date 'YYYY-MM-DD' (locale, sans décalage de fuseau). */
+export function depuisDateISO(iso: string): Date {
+  const [y, m, d] = iso.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+
 export type StatutFiche = 'en_retard' | 'a_jour' | 'a_venir'
 
 /** Statut d'une fiche par rapport à sa date de prochaine révision. */

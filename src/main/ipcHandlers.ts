@@ -49,10 +49,8 @@ export function registerIpcHandlers(): void {
     }
     const resultat = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
     if (resultat.canceled) return []
-    return resultat.filePaths.map((chemin) => {
-      const fichier = copierFichierVersStockage(chemin)
-      return db.ajouterPieceJointe(ficheId, fichier.nomOriginal, fichier.nomStocke, fichier.typeMime, fichier.tailleOctets)
-    })
+    const fichiers = resultat.filePaths.map((chemin) => copierFichierVersStockage(chemin))
+    return db.ajouterPiecesJointesEnMasse(ficheId, fichiers)
   })
   ipcMain.handle(IPC.attachmentsList, (_event, ficheId: number) => db.listerPiecesJointes(ficheId))
   ipcMain.handle(IPC.attachmentsOuvrir, async (_event, id: number) => {

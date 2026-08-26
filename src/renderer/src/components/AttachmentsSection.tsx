@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { PieceJointe } from '@lib/db'
 import { api } from '../api'
 
@@ -13,15 +13,22 @@ function formaterTaille(octets: number): string {
 }
 
 export default function AttachmentsSection({ ficheId }: Props): JSX.Element {
-  const [pieces, setPieces] = useState<PieceJointe[]>([])
+  const [pieces, setPieces] = useState<PieceJointe[] | null>(null)
   const [enCours, setEnCours] = useState(false)
+  const ficheIdActuelRef = useRef(ficheId)
 
   async function recharger(): Promise<void> {
-    const liste = await api.attachments.list(ficheId)
+    const idAuMoment = ficheId
+    const liste = await api.attachments.list(idAuMoment)
+    // Ignore une réponse obsolète : l'utilisateur a navigué vers une autre fiche
+    // avant que cette requête ne se termine.
+    if (ficheIdActuelRef.current !== idAuMoment) return
     setPieces(liste)
   }
 
   useEffect(() => {
+    ficheIdActuelRef.current = ficheId
+    setPieces(null)
     void recharger()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ficheId])
@@ -49,15 +56,18 @@ export default function AttachmentsSection({ ficheId }: Props): JSX.Element {
   return (
     <div className="bloc-attachments">
       <div className="bloc-attachments-entete">
-        <h3>Pièces jointes ({pieces.length})</h3>
+        <h3>Pièces jointes ({pieces?.length ?? 0})</h3>
         <button className="btn btn-secondaire" disabled={enCours} onClick={() => void ajouter()}>
           + Ajouter un fichier
         </button>
       </div>
 
-      {pieces.length === 0 && <p className="etat-vide-sous-texte">Aucune pièce jointe pour l'instant.</p>}
+      {pieces === null && <p className="etat-vide-sous-texte">Chargement…</p>}
+      {pieces !== null && pieces.length === 0 && (
+        <p className="etat-vide-sous-texte">Aucune pièce jointe pour l'instant.</p>
+      )}
 
-      {pieces.map((piece) => (
+      {pieces?.map((piece) => (
         <div className="attachment-item" key={piece.id}>
           <div className="attachment-item-info">
             <p className="attachment-item-nom">{piece.nom_original}</p>

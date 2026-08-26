@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 interface CarteImportee {
   question: string
@@ -86,13 +86,21 @@ export default function ImportJsonModal({ ficheTitre, onFermer, onImporter }: Pr
   const [erreur, setErreur] = useState<string | null>(null)
   const [cartesValides, setCartesValides] = useState<CarteImportee[] | null>(null)
   const [importEnCours, setImportEnCours] = useState(false)
+  const minuteurCopieRef = useRef<ReturnType<typeof setTimeout>>()
+
+  useEffect(() => {
+    return () => {
+      if (minuteurCopieRef.current) clearTimeout(minuteurCopieRef.current)
+    }
+  }, [])
 
   const prompt = PROMPT_IA(ficheTitre)
 
   async function copierPrompt(): Promise<void> {
     await navigator.clipboard.writeText(prompt)
     setCopie(true)
-    setTimeout(() => setCopie(false), 2000)
+    if (minuteurCopieRef.current) clearTimeout(minuteurCopieRef.current)
+    minuteurCopieRef.current = setTimeout(() => setCopie(false), 2000)
   }
 
   function verifierJson(texte: string): void {

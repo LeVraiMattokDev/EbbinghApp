@@ -1,5 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Fiche, Flashcard } from '@lib/db'
+import { depuisDateISO } from '@lib/spacedRepetition'
 import { api } from '../api'
 import AttachmentsSection from './AttachmentsSection'
 import ImportJsonModal from './ImportJsonModal'
@@ -11,7 +12,9 @@ interface Props {
 }
 
 function formaterDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
+  // iso est une date sans heure ('YYYY-MM-DD') : la parser en local (pas new Date(iso),
+  // interprété comme UTC minuit et pouvant afficher la veille selon le fuseau du poste).
+  return depuisDateISO(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
 }
 
 export default function FicheDetailView({ ficheId, onReviser, onRetour }: Props): JSX.Element {
@@ -20,14 +23,21 @@ export default function FicheDetailView({ ficheId, onReviser, onRetour }: Props)
   const [question, setQuestion] = useState('')
   const [reponse, setReponse] = useState('')
   const [modaleImportOuverte, setModaleImportOuverte] = useState(false)
+  const ficheIdActuelRef = useRef(ficheId)
 
   async function recharger(): Promise<void> {
-    const [f, cartes] = await Promise.all([api.fiches.get(ficheId), api.flashcards.list(ficheId)])
+    const idAuMoment = ficheId
+    const [f, cartes] = await Promise.all([api.fiches.get(idAuMoment), api.flashcards.list(idAuMoment)])
+    // Ignore une réponse obsolète : l'utilisateur a navigué vers une autre fiche
+    // avant que cette requête ne se termine.
+    if (ficheIdActuelRef.current !== idAuMoment) return
     setFiche(f ?? undefined)
     setFlashcards(cartes)
   }
 
   useEffect(() => {
+    ficheIdActuelRef.current = ficheId
+    setFiche(null)
     void recharger()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ficheId])

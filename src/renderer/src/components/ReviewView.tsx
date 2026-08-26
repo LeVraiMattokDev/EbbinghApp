@@ -111,6 +111,11 @@ export default function ReviewView({ ficheId, onTermine, onRevisionEnregistree }
         setReponseRevelee(false)
         setDerniereNote(null)
       }
+    } catch (err) {
+      console.error("Échec de l'enregistrement de la révision de la carte :", err)
+      // La note affichée sur la carte ne correspond à rien d'enregistré : revenir à
+      // l'état "réponse révélée" pour laisser l'utilisateur réessayer.
+      setDerniereNote(null)
     } finally {
       setEnregistrementEnCours(false)
     }
