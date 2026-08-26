@@ -24,6 +24,19 @@ export function IconeToutEstAJour({ className }: Props): JSX.Element {
   )
 }
 
+/**
+ * "Aucune révision enregistrée" — la courbe de l'oubli seule sur ses axes : rien
+ * n'est encore venu la contrer, c'est exactement ce que dit l'état vide.
+ */
+export function IconeAucuneRevision({ className }: Props): JSX.Element {
+  return (
+    <svg {...commun} className={className}>
+      <path d="M4.5 4v15.5H20" />
+      <path d="M6 6.5c3.4.6 4.4 6.4 4.8 8.6.4 2.2 3 2.9 7.2 2.9" opacity="0.65" />
+    </svg>
+  )
+}
+
 /** "Aucune fiche" — pile de fiches, littéralement le concept central de l'app. */
 export function IconeAucuneFiche({ className }: Props): JSX.Element {
   return (

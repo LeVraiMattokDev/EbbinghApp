@@ -23,6 +23,11 @@ de design du projet, voir `CLAUDE.md`.
   échéances de révision et événements personnalisés
 - Gamification : XP, niveaux, séries de jours consécutifs, succès dérivés du
   profil (`src/lib/badges.ts`)
+- Statistiques : volume de révisions jour par jour, répartition des notes,
+  répartition des flashcards par palier d'intervalle, ventilation par matière
+  (agrégations pures dans `src/lib/statistiques.ts`, graphiques en SVG inline)
+- Sauvegarde : export de la base vers un fichier choisi par l'utilisateur, et
+  ouverture du dossier de données dans l'explorateur
 - Mode sombre (Système/Clair/Sombre, persisté)
 - Notifications Windows natives + minimisation dans le system tray
 
@@ -45,6 +50,7 @@ src/
                 spacedRepetition.ts (intervalles + dates ISO, pur)
                 gamification.ts (XP, niveaux, séries, pur)
                 badges.ts (succès dérivés du profil, pur)
+                statistiques.ts (agrégations de l'historique de révisions, pur)
                 db.ts (EbbinghDB, dépend de better-sqlite3 — NE PAS importer
                   de valeur runtime de ce fichier depuis le renderer, seulement
                   des `import type`, sous peine d'embarquer better-sqlite3
@@ -58,7 +64,7 @@ src/
 ```bash
 npm install
 npm run dev          # lance l'app en mode développement (hot reload renderer)
-npm test              # tests unitaires (spacedRepetition, gamification, badges, db)
+npm test              # tests unitaires (spacedRepetition, gamification, badges, statistiques, db)
 npm run typecheck     # vérification TypeScript (main/preload/lib + renderer)
 npm run build         # build de production dans out/
 npm run dist          # build + génère l'installeur NSIS dans dist/
@@ -122,6 +128,32 @@ de série — attribué une seule fois par jour, pas par carte notée) et
 `src/lib/badges.ts` (succès dérivés du profil : séries, niveaux, XP cumulé,
 et quelques succès "combo" à conditions multiples). Modules purs, sans table
 SQL dédiée aux succès (recalculés à l'affichage depuis `profil`).
+
+## Statistiques
+
+`EbbinghDB.statistiquesBrutes(depuisISO?)` ne fait que lire : lignes
+d'historique jointes à `fiches.cours`, compteurs globaux, et intervalle courant
+de chaque flashcard. Tous les regroupements vivent dans `src/lib/statistiques.ts`
+(module pur, testé), que le renderer importe **en valeur** — contrairement à
+`@lib/db`, dont il ne prend que des types.
+
+Le regroupement par jour est fait en JavaScript et **pas** en SQL :
+`historique_revisions.date` contient un horodatage ISO en UTC
+(`new Date().toISOString()`), alors que toutes les dates métier sont des jours
+locaux `'YYYY-MM-DD'`. Un `GROUP BY substr(date, 1, 10)` rattacherait au
+lendemain une révision faite en soirée dans un fuseau à l'est de UTC.
+
+Les graphiques (`StatistiquesView.tsx`) sont du SVG inline écrit à la main, dans
+le même esprit que les icônes du projet : aucune dépendance de charting.
+
+## Sauvegarde des données
+
+`EbbinghDB.sauvegarderVers(chemin)` s'appuie sur l'API `backup()` de SQLite via
+better-sqlite3, et non sur une copie du fichier : en mode WAL, les écritures
+récentes vivent encore dans le fichier `-wal` et seraient perdues par un simple
+`copyFileSync`. Le handler `donnees:exporter` ouvre une boîte de dialogue
+d'enregistrement puis appelle cette méthode ; `donnees:ouvrir-dossier` ouvre le
+dossier `userData` avec `shell.openPath`.
 
 ## Notifications & system tray
 

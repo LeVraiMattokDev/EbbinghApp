@@ -15,7 +15,8 @@ import type {
   NouvelleFiche,
   NouvelleNote,
   PieceJointe,
-  Profil
+  Profil,
+  StatistiquesBrutes
 } from './db'
 
 export const IPC = {
@@ -47,7 +48,10 @@ export const IPC = {
   evenementsCreate: 'evenements:create',
   evenementsUpdate: 'evenements:update',
   evenementsDelete: 'evenements:delete',
-  profilGet: 'profil:get'
+  profilGet: 'profil:get',
+  statistiquesGet: 'statistiques:get',
+  donneesOuvrirDossier: 'donnees:ouvrir-dossier',
+  donneesExporter: 'donnees:exporter'
 } as const
 
 /** API exposée au renderer via le preload (window.api). */
@@ -99,5 +103,18 @@ export interface EbbinghApi {
   }
   profil: {
     get(): Promise<Profil>
+  }
+  statistiques: {
+    /** Lignes brutes + compteurs pour la vue Statistiques ; l'agrégation se fait dans @lib/statistiques. */
+    get(depuisISO?: string): Promise<StatistiquesBrutes>
+  }
+  donnees: {
+    /** Ouvre le dossier de données local (base SQLite + pièces jointes) dans l'explorateur. */
+    ouvrirDossier(): Promise<void>
+    /**
+     * Demande un emplacement à l'utilisateur et y écrit une copie de la base.
+     * Retourne le chemin choisi, ou null si la boîte de dialogue a été annulée.
+     */
+    exporter(): Promise<string | null>
   }
 }

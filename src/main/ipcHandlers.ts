@@ -1,6 +1,7 @@
-import { dialog, ipcMain, shell } from 'electron'
+import { app, dialog, ipcMain, shell } from 'electron'
+import { join } from 'path'
 import { IPC } from '@lib/ipcContract'
-import type { Difficulte } from '@lib/spacedRepetition'
+import { versDateISO, type Difficulte } from '@lib/spacedRepetition'
 import type { NouvelEvenement, NouvelleFiche, NouvelleNote } from '@lib/db'
 import { getDb } from './database'
 import { cheminPieceJointeStockee, copierFichierVersStockage, supprimerFichierStocke } from './attachments'
@@ -85,4 +86,23 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.evenementsDelete, (_event, id: number) => db.supprimerEvenement(id))
 
   ipcMain.handle(IPC.profilGet, () => db.obtenirProfil())
+
+  ipcMain.handle(IPC.statistiquesGet, (_event, depuisISO?: string) => db.statistiquesBrutes(depuisISO))
+
+  ipcMain.handle(IPC.donneesOuvrirDossier, async () => {
+    await shell.openPath(app.getPath('userData'))
+  })
+
+  ipcMain.handle(IPC.donneesExporter, async () => {
+    const win = getMainWindow()
+    const options: Electron.SaveDialogOptions = {
+      title: 'Exporter mes données',
+      defaultPath: join(app.getPath('documents'), `ebbinghapp-sauvegarde-${versDateISO(new Date())}.db`),
+      filters: [{ name: 'Base EbbinghApp', extensions: ['db'] }]
+    }
+    const resultat = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
+    if (resultat.canceled || !resultat.filePath) return null
+    await db.sauvegarderVers(resultat.filePath)
+    return resultat.filePath
+  })
 }
