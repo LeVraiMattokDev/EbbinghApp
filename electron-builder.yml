@@ -6,6 +6,12 @@ directories:
   output: dist
   buildResources: build
 
+# Pas de publication GitHub Releases : l'installeur est récupéré en tant
+# qu'artefact du run GitHub Actions (voir .github/workflows/build.yml),
+# electron-builder ne doit donc jamais tenter d'appeler l'API GitHub
+# (ce qui nécessiterait un GH_TOKEN qu'on ne configure pas).
+publish: null
+
 files:
   - out/**/*
   - package.json
