@@ -1,0 +1,59 @@
+name: Build de l'installeur Windows
+
+# Compile l'installeur NSIS (.exe) à chaque push, et permet aussi un lancement manuel.
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    # NSIS + le module natif better-sqlite3 doivent être compilés sur Windows.
+    runs-on: windows-latest
+
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      # Accélère les lancements suivants : électron (~115 Mo), NSIS et les outils
+      # associés sont téléchargés par electron-builder puis mis en cache ici plutôt
+      # que retéléchargés à chaque run.
+      - name: Cache electron-builder / electron
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~\AppData\Local\electron-builder\Cache
+            ~\AppData\Local\electron\Cache
+          key: ${{ runner.os }}-electron-cache-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-electron-cache-
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Vérification des types
+        run: npm run typecheck
+
+      - name: Tests unitaires
+        run: npm test
+
+      - name: Construire l'installeur Windows (NSIS)
+        run: npm run dist
+        env:
+          # Évite toute tentative de signature de code (certificat auto-détecté) —
+          # l'app n'est pas signée, voir electron-builder.yml.
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+
+      - name: Publier l'installeur en artefact du run
+        uses: actions/upload-artifact@v4
+        with:
+          name: EbbinghApp-installeur-windows
+          path: dist/*.exe
+          if-no-files-found: error
+          retention-days: 30
