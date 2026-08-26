@@ -24,6 +24,29 @@ export function IconeToutEstAJour({ className }: Props): JSX.Element {
   )
 }
 
+/** "Aucune note" — feuille écrite au coin replié, distincte de la pile de fiches. */
+export function IconeAucuneNote({ className }: Props): JSX.Element {
+  return (
+    <svg {...commun} className={className}>
+      <path d="M6.5 3.5h8L18 7v13a1 1 0 0 1-1 1H6.5a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z" />
+      <path d="M14.2 3.6V7H18" />
+      <path d="M8.5 11.5h7M8.5 14.5h7M8.5 17.5h4" />
+    </svg>
+  )
+}
+
+/** "Rien de prévu" — grille de calendrier vide, écho de l'icône d'événement du planning. */
+export function IconeRienDePrevu({ className }: Props): JSX.Element {
+  return (
+    <svg {...commun} className={className}>
+      <rect x="3.5" y="5.5" width="17" height="15" rx="2" />
+      <path d="M3.5 10h17" />
+      <path d="M8 3v4M16 3v4" />
+      <path d="M8.5 14.5h7" opacity="0.45" />
+    </svg>
+  )
+}
+
 /** "Aucune fiche" — pile de fiches, littéralement le concept central de l'app. */
 export function IconeAucuneFiche({ className }: Props): JSX.Element {
   return (

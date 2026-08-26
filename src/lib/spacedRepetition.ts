@@ -109,6 +109,19 @@ export function depuisDateISO(iso: string): Date {
   return new Date(y, m - 1, d)
 }
 
+/**
+ * Une échéance ('YYYY-MM-DD') est "due" si elle tombe aujourd'hui ou avant.
+ * Les dates métier sont toutes au même format à granularité jour : la comparaison
+ * lexicographique de chaînes équivaut à une comparaison chronologique, sans
+ * dépendre du fuseau horaire du poste.
+ *
+ * C'est le cœur de la répétition espacée par carte : une session de révision ne
+ * doit présenter que les cartes réellement dues, pas toutes les cartes de la fiche.
+ */
+export function estDue(prochaineRevisionISO: string, aujourdHui: Date = new Date()): boolean {
+  return prochaineRevisionISO <= versDateISO(aujourdHui)
+}
+
 export type StatutFiche = 'en_retard' | 'a_jour' | 'a_venir'
 
 /** Statut d'une fiche par rapport à sa date de prochaine révision. */

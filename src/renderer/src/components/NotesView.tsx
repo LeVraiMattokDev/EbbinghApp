@@ -4,6 +4,8 @@ import { api } from '../api'
 import NoteCard from './NoteCard'
 import NoteEditorModal from './NoteEditorModal'
 import NoteLectureModal from './NoteLectureModal'
+import { useConfirmer } from './Confirmation'
+import { IconeAucuneNote } from './IconesEtatVide'
 
 interface Props {
   refreshKey: number
@@ -17,15 +19,20 @@ export default function NotesView({ refreshKey, onOuvrirFiche }: Props): JSX.Ele
   const [noteEnLecture, setNoteEnLecture] = useState<Note | null>(null)
   const [noteEnEdition, setNoteEnEdition] = useState<Note | null>(null)
   const [rechargementLocal, setRechargementLocal] = useState(0)
+  const confirmer = useConfirmer()
 
   useEffect(() => {
     let annule = false
-    Promise.all([api.notes.list(), api.fiches.list()]).then(([notesRes, fichesRes]) => {
-      if (!annule) {
-        setNotes(notesRes)
-        setFiches(fichesRes)
-      }
-    })
+    Promise.all([api.notes.list(), api.fiches.list()])
+      .then(([notesRes, fichesRes]) => {
+        if (!annule) {
+          setNotes(notesRes)
+          setFiches(fichesRes)
+        }
+      })
+      .catch(() => {
+        if (!annule) setNotes([])
+      })
     return () => {
       annule = true
     }
@@ -36,7 +43,13 @@ export default function NotesView({ refreshKey, onOuvrirFiche }: Props): JSX.Ele
   }
 
   async function supprimer(id: number, titre: string): Promise<void> {
-    if (!confirm(`Supprimer la note "${titre}" ?`)) return
+    const confirme = await confirmer({
+      titre: `Supprimer la note « ${titre} » ?`,
+      message: 'Son contenu sera définitivement perdu.',
+      libelleConfirmer: 'Supprimer',
+      destructif: true
+    })
+    if (!confirme) return
     await api.notes.delete(id)
     recharger()
   }
@@ -56,8 +69,11 @@ export default function NotesView({ refreshKey, onOuvrirFiche }: Props): JSX.Ele
         <p className="etat-vide">Chargement…</p>
       ) : notes.length === 0 ? (
         <div className="etat-vide">
+          <IconeAucuneNote className="etat-vide-illustration" />
           <p>Aucune note pour l'instant.</p>
-          <p className="etat-vide-sous-texte">Crée ta première note pour garder une trace de tes idées.</p>
+          <p className="etat-vide-sous-texte">
+            Une note sert à garder de côté un point à retravailler, en dehors du cycle de révision.
+          </p>
         </div>
       ) : (
         <div className="liste-notes">

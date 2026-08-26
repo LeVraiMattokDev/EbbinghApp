@@ -10,12 +10,19 @@ de design du projet, voir `CLAUDE.md`.
 
 ## Fonctionnalités
 
-- Fiches de révision (titre, matière, pages, résumé) et flashcards associées
+- Fiches de révision (titre, matière, pages, résumé) et flashcards associées,
+  modifiables après création (l'historique et le rythme sont conservés)
 - Répétition espacée **par flashcard** : chaque carte suit son propre cycle
   d'intervalles, indépendamment des autres cartes de la même fiche (les
   fiches sans flashcard sont notées dans leur ensemble, sur leur résumé)
+- Une session ne présente que les **cartes réellement dues** ; revoir en avance
+  les cartes déjà à jour reste possible, à la demande et explicitement
+- Raccourcis clavier en révision : Espace révèle la réponse, 1/2/3 notent
+  Dur/Moyen/Facile, Échap quitte la session
 - Import de flashcards en masse via un assistant IA externe (prompt
   copiable + collage/validation du JSON généré)
+- Export JSON de toutes les données et accès au dossier de données local
+  (bouton « Mes données » dans la barre du haut)
 - Pièces jointes par fiche (copiées localement, ouvertes avec l'app par
   défaut du système)
 - Notes libres ou liées à une fiche, avec mise en forme Markdown légère
@@ -41,6 +48,10 @@ src/
   main/       process principal Electron : fenêtre, tray, notifications, handlers IPC, icône (rcedit)
   preload/    script preload (bridge IPC sécurisé, window.api)
   renderer/   UI React
+                api.ts (window.api enveloppé : tout appel IPC rejeté est signalé à
+                  l'utilisateur via components/BandeauErreur.tsx, puis relancé)
+                dates.ts (formatage des dates métier), useModale.ts (Échap + focus)
+                components/Confirmation.tsx (confirmations in-app, remplace window.confirm)
   lib/        logique métier partagée, SANS dépendance Electron/Node :
                 spacedRepetition.ts (intervalles + dates ISO, pur)
                 gamification.ts (XP, niveaux, séries, pur)
@@ -58,7 +69,7 @@ src/
 ```bash
 npm install
 npm run dev          # lance l'app en mode développement (hot reload renderer)
-npm test              # tests unitaires (spacedRepetition, gamification, badges, db)
+npm test              # tests unitaires (spacedRepetition, gamification, badges, db, api)
 npm run typecheck     # vérification TypeScript (main/preload/lib + renderer)
 npm run build         # build de production dans out/
 npm run dist          # build + génère l'installeur NSIS dans dist/
@@ -115,6 +126,14 @@ fiches sans flashcard sont notées dans leur ensemble via
 `enregistrerRevision`, réservée à ce cas (une garde lève une erreur si on
 l'appelle sur une fiche qui a des flashcards).
 
+Une session de révision ne présente que les cartes dont l'échéance est
+atteinte (`estDue`, dans `spacedRepetition.ts`) : présenter les cartes déjà
+planifiées loin dans le temps annulerait l'intérêt de l'espacement. Réviser
+en avance reste possible via un bouton explicite (« Revoir les N cartes »),
+qui recalcule alors leur échéance comme une révision normale.
+`FicheAvecStatut` expose `cartesTotal` / `cartesDues` (comptés en une seule
+requête agrégée) pour que les listes affichent ce qui est réellement à faire.
+
 ## Gamification
 
 `src/lib/gamification.ts` (XP par difficulté, niveau = 100 XP/palier, bonus
@@ -122,6 +141,25 @@ de série — attribué une seule fois par jour, pas par carte notée) et
 `src/lib/badges.ts` (succès dérivés du profil : séries, niveaux, XP cumulé,
 et quelques succès "combo" à conditions multiples). Modules purs, sans table
 SQL dédiée aux succès (recalculés à l'affichage depuis `profil`).
+
+## Sauvegarde des données
+
+L'app n'ayant ni compte ni synchronisation, `donnees:exporter` (voir
+`src/main/ipcHandlers.ts`) écrit, via le sélecteur « Enregistrer sous » de
+Windows, un JSON complet et lisible de la base (`EbbinghDB.exporterTout`,
+champ `version` prévu pour un futur import). `donnees:ouvrir-dossier` ouvre
+le dossier `userData` dans l'explorateur : les pièces jointes, fichiers
+binaires, ne sont pas dans le JSON et se copient depuis ce dossier.
+
+## Gestion des erreurs IPC
+
+`src/renderer/src/api.ts` enveloppe chaque méthode de `window.api` : une
+promesse rejetée est signalée aux abonnés (bandeau d'erreur affiché en bas de
+l'app) **puis relancée**, pour que les composants qui gèrent déjà l'erreur
+localement continuent de le faire. Le préfixe technique d'Electron
+(`Error invoking remote method '...'`) est retiré du message affiché. Les
+vues qui chargent des données interceptent l'échec pour sortir de l'état
+« Chargement… » au lieu de le laisser indéfiniment à l'écran.
 
 ## Notifications & system tray
 

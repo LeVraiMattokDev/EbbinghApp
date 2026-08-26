@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import type { Evenement, FicheAvecStatut, NouvelEvenement } from '@lib/db'
 import { versDateISO } from '@lib/spacedRepetition'
 import { api } from '../api'
+import { useFermetureEchap } from '../useModale'
 
 interface Props {
   evenement?: Evenement
@@ -22,6 +23,7 @@ export default function EvenementModal({ evenement, fiches, dateParDefaut, onFer
   const [ficheId, setFicheId] = useState<string>(evenement?.fiche_id != null ? String(evenement.fiche_id) : '')
   const [enCours, setEnCours] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
+  useFermetureEchap(onFermer)
 
   async function soumettre(e: FormEvent): Promise<void> {
     e.preventDefault()
@@ -55,6 +57,8 @@ export default function EvenementModal({ evenement, fiches, dateParDefaut, onFer
         await api.evenements.create(input)
       }
       onEnregistre()
+    } catch {
+      setErreur("L'événement n'a pas pu être enregistré. Réessaie dans un instant.")
     } finally {
       setEnCours(false)
     }
@@ -62,10 +66,16 @@ export default function EvenementModal({ evenement, fiches, dateParDefaut, onFer
 
   return (
     <div className="modale-overlay" onClick={onFermer}>
-      <div className="modale-contenu" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="modale-contenu"
+        role="dialog"
+        aria-modal="true"
+        aria-label={modification ? "Modifier l'événement" : 'Nouvel événement'}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="modale-entete">
           <h3>{modification ? "Modifier l'événement" : 'Nouvel événement'}</h3>
-          <button className="btn btn-discret btn-petit" onClick={onFermer} type="button">
+          <button className="btn btn-discret btn-petit" onClick={onFermer} type="button" aria-label="Fermer">
             ✕
           </button>
         </div>

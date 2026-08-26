@@ -1,5 +1,7 @@
 import type { Note } from '@lib/db'
 import { rendreMarkdownLeger } from '../markdownLeger'
+import { useFermetureEchap } from '../useModale'
+import { IconeFicheLiee } from './IconesUI'
 
 interface Props {
   note: Note
@@ -15,13 +17,20 @@ function formaterDate(iso: string): string {
 
 export default function NoteLectureModal({ note, ficheTitre, onModifier, onFermer, onOuvrirFiche }: Props): JSX.Element {
   const contenuRendu = rendreMarkdownLeger(note.contenu)
+  useFermetureEchap(onFermer)
 
   return (
     <div className="modale-overlay" onClick={onFermer}>
-      <div className="modale-contenu" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="modale-contenu"
+        role="dialog"
+        aria-modal="true"
+        aria-label={note.titre}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="modale-entete">
           <h3>{note.titre}</h3>
-          <button className="btn btn-discret btn-petit" onClick={onFermer} type="button">
+          <button className="btn btn-discret btn-petit" onClick={onFermer} type="button" aria-label="Fermer">
             ✕
           </button>
         </div>
@@ -30,12 +39,15 @@ export default function NoteLectureModal({ note, ficheTitre, onModifier, onFerme
           <div className="note-lecture-meta">
             <span>Modifiée le {formaterDate(note.date_modification)}</span>
             {note.fiche_id !== null && ficheTitre && (
-              <span
+              <button
+                type="button"
                 className="badge-fiche"
+                aria-label={`Ouvrir la fiche ${ficheTitre}`}
                 onClick={() => onOuvrirFiche(note.fiche_id as number)}
               >
-                📎 {ficheTitre}
-              </span>
+                <IconeFicheLiee />
+                {ficheTitre}
+              </button>
             )}
           </div>
 

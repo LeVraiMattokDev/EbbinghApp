@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   calculerProchaineRevision,
+  estDue,
   joursAvantRevision,
   statutFiche,
   INTERVALLES_JOURS
@@ -95,6 +96,25 @@ describe('joursAvantRevision', () => {
   it('retourne un nombre positif si la révision est à venir', () => {
     const dansTroisJours = new Date(2026, 0, 4)
     expect(joursAvantRevision(dansTroisJours, REF)).toBe(3)
+  })
+})
+
+describe('estDue', () => {
+  it('une échéance du jour est due', () => {
+    expect(estDue('2026-01-01', REF)).toBe(true)
+  })
+
+  it('une échéance passée est due (carte en retard)', () => {
+    expect(estDue('2025-12-24', REF)).toBe(true)
+  })
+
+  it("une échéance future n'est pas due", () => {
+    expect(estDue('2026-01-02', REF)).toBe(false)
+  })
+
+  it('compare bien au-delà du changement de mois et d\'année', () => {
+    expect(estDue('2026-02-01', new Date(2026, 0, 31))).toBe(false)
+    expect(estDue('2025-12-31', new Date(2026, 0, 1))).toBe(true)
   })
 })
 

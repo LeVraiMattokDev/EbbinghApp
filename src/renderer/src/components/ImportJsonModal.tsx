@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useFermetureEchap } from '../useModale'
 
 interface CarteImportee {
   question: string
@@ -87,6 +88,7 @@ export default function ImportJsonModal({ ficheTitre, onFermer, onImporter }: Pr
   const [cartesValides, setCartesValides] = useState<CarteImportee[] | null>(null)
   const [importEnCours, setImportEnCours] = useState(false)
   const minuteurCopieRef = useRef<ReturnType<typeof setTimeout>>()
+  useFermetureEchap(onFermer)
 
   useEffect(() => {
     return () => {
@@ -97,10 +99,20 @@ export default function ImportJsonModal({ ficheTitre, onFermer, onImporter }: Pr
   const prompt = PROMPT_IA(ficheTitre)
 
   async function copierPrompt(): Promise<void> {
-    await navigator.clipboard.writeText(prompt)
-    setCopie(true)
-    if (minuteurCopieRef.current) clearTimeout(minuteurCopieRef.current)
-    minuteurCopieRef.current = setTimeout(() => setCopie(false), 2000)
+    try {
+      await navigator.clipboard.writeText(prompt)
+      setCopie(true)
+      if (minuteurCopieRef.current) clearTimeout(minuteurCopieRef.current)
+      minuteurCopieRef.current = setTimeout(() => setCopie(false), 2000)
+    } catch {
+      setErreur('Le presse-papier est inaccessible : sélectionne le texte du prompt et copie-le à la main.')
+    }
+  }
+
+  /** Changer d'étape efface le message de l'étape précédente (erreur de copie, JSON invalide…). */
+  function allerEtape(cible: 1 | 2): void {
+    setErreur(null)
+    setEtape(cible)
   }
 
   function verifierJson(texte: string): void {
@@ -125,6 +137,8 @@ export default function ImportJsonModal({ ficheTitre, onFermer, onImporter }: Pr
     setImportEnCours(true)
     try {
       await onImporter(cartesValides)
+    } catch {
+      setErreur("L'import n'a pas abouti : aucune flashcard n'a été ajoutée. Réessaie dans un instant.")
     } finally {
       setImportEnCours(false)
     }
@@ -132,10 +146,16 @@ export default function ImportJsonModal({ ficheTitre, onFermer, onImporter }: Pr
 
   return (
     <div className="modale-overlay" onClick={onFermer}>
-      <div className="modale-contenu" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="modale-contenu"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Importer des flashcards via IA"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="modale-entete">
           <h3>Importer des flashcards via IA</h3>
-          <button className="btn btn-discret btn-petit" onClick={onFermer}>
+          <button className="btn btn-discret btn-petit" onClick={onFermer} type="button" aria-label="Fermer">
             ✕
           </button>
         </div>
@@ -143,14 +163,14 @@ export default function ImportJsonModal({ ficheTitre, onFermer, onImporter }: Pr
         <div className="modale-etapes">
           <button
             className={`modale-etape-tab ${etape === 1 ? 'modale-etape-tab-active' : ''}`}
-            onClick={() => setEtape(1)}
+            onClick={() => allerEtape(1)}
             type="button"
           >
             1. Copier le prompt
           </button>
           <button
             className={`modale-etape-tab ${etape === 2 ? 'modale-etape-tab-active' : ''}`}
-            onClick={() => setEtape(2)}
+            onClick={() => allerEtape(2)}
             type="button"
           >
             2. Coller le résultat
@@ -164,11 +184,12 @@ export default function ImportJsonModal({ ficheTitre, onFermer, onImporter }: Pr
               texte de cours à la fin, puis récupère le JSON généré pour l'étape 2.
             </p>
             <pre className="modale-prompt">{prompt}</pre>
+            {erreur && <p className="modale-erreur">{erreur}</p>}
             <div className="formulaire-actions">
               <button className="btn btn-primaire" onClick={() => void copierPrompt()} type="button">
                 {copie ? 'Copié !' : 'Copier le prompt'}
               </button>
-              <button className="btn btn-secondaire" onClick={() => setEtape(2)} type="button">
+              <button className="btn btn-secondaire" onClick={() => allerEtape(2)} type="button">
                 Suivant →
               </button>
             </div>
@@ -200,7 +221,7 @@ export default function ImportJsonModal({ ficheTitre, onFermer, onImporter }: Pr
               >
                 {importEnCours ? 'Import…' : 'Importer'}
               </button>
-              <button className="btn btn-discret" onClick={() => setEtape(1)} type="button">
+              <button className="btn btn-discret" onClick={() => allerEtape(1)} type="button">
                 ← Retour au prompt
               </button>
             </div>

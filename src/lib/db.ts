@@ -32,6 +32,10 @@ export interface Fiche {
 export interface FicheAvecStatut extends Fiche {
   statut: StatutFiche
   joursAvantRevision: number
+  /** Nombre total de flashcards de la fiche (0 = fiche notée sur son résumé). */
+  cartesTotal: number
+  /** Cartes réellement dues aujourd'hui : c'est ce que présentera une session de révision. */
+  cartesDues: number
 }
 
 export interface Flashcard {
@@ -190,7 +194,8 @@ export class EbbinghDB {
   }
 
   listerFichesAvecStatut(aujourdHui: Date = new Date()): FicheAvecStatut[] {
-    return this.listerFiches().map((fiche) => this.avecStatut(fiche, aujourdHui))
+    const compteurs = this.compterCartesParFiche(aujourdHui)
+    return this.listerFiches().map((fiche) => this.avecStatut(fiche, aujourdHui, compteurs))
   }
 
   /** Fiches dont la révision est due aujourd'hui ou en retard, triées par urgence (plus en retard d'abord). */
@@ -199,7 +204,25 @@ export class EbbinghDB {
     const fiches = this.db
       .prepare('SELECT * FROM fiches WHERE prochaine_revision <= ? ORDER BY prochaine_revision ASC')
       .all(dateISO) as Fiche[]
-    return fiches.map((fiche) => this.avecStatut(fiche, aujourdHui))
+    const compteurs = this.compterCartesParFiche(aujourdHui)
+    return fiches.map((fiche) => this.avecStatut(fiche, aujourdHui, compteurs))
+  }
+
+  /**
+   * Compte, en une seule requête agrégée, le nombre de cartes total et dues de chaque
+   * fiche (plutôt qu'une requête par fiche à l'affichage des listes).
+   */
+  private compterCartesParFiche(aujourdHui: Date): Map<number, { total: number; dues: number }> {
+    const lignes = this.db
+      .prepare(`
+        SELECT fiche_id,
+               COUNT(*) AS total,
+               SUM(CASE WHEN prochaine_revision <= ? THEN 1 ELSE 0 END) AS dues
+        FROM flashcards
+        GROUP BY fiche_id
+      `)
+      .all(versDateISO(aujourdHui)) as { fiche_id: number; total: number; dues: number }[]
+    return new Map(lignes.map((l) => [l.fiche_id, { total: l.total, dues: l.dues }]))
   }
 
   modifierFiche(id: number, input: Partial<NouvelleFiche>): Fiche | undefined {
@@ -216,12 +239,19 @@ export class EbbinghDB {
     this.db.prepare('DELETE FROM fiches WHERE id = ?').run(id)
   }
 
-  private avecStatut(fiche: Fiche, aujourdHui: Date): FicheAvecStatut {
+  private avecStatut(
+    fiche: Fiche,
+    aujourdHui: Date,
+    compteurs?: Map<number, { total: number; dues: number }>
+  ): FicheAvecStatut {
     const prochaine = depuisDateISO(fiche.prochaine_revision)
+    const compteur = compteurs?.get(fiche.id) ?? { total: 0, dues: 0 }
     return {
       ...fiche,
       statut: statutFiche(prochaine, aujourdHui),
-      joursAvantRevision: joursAvantRevision(prochaine, aujourdHui)
+      joursAvantRevision: joursAvantRevision(prochaine, aujourdHui),
+      cartesTotal: compteur.total,
+      cartesDues: compteur.dues
     }
   }
 
@@ -570,4 +600,46 @@ export class EbbinghDB {
       .prepare('SELECT * FROM historique_revisions WHERE fiche_id = ? ORDER BY date DESC')
       .all(ficheId) as HistoriqueEntree[]
   }
+
+  // ---------------------------------------------------------------------
+  // Export (sauvegarde locale)
+  // ---------------------------------------------------------------------
+
+  /**
+   * Copie intégrale et lisible du contenu de la base, destinée à être écrite dans un
+   * fichier JSON par l'utilisateur (l'app n'a ni compte ni synchronisation : c'est le
+   * seul moyen de conserver une sauvegarde ailleurs que dans le dossier de données).
+   * Les pièces jointes ne sont pas incluses (fichiers binaires) : seules leurs
+   * métadonnées le sont, les fichiers eux-mêmes vivent dans le sous-dossier `attachments`.
+   */
+  exporterTout(maintenant: Date = new Date()): ExportDonnees {
+    return {
+      version: VERSION_EXPORT,
+      exporte_le: maintenant.toISOString(),
+      fiches: this.listerFiches(),
+      flashcards: this.db.prepare('SELECT * FROM flashcards ORDER BY fiche_id, id').all() as Flashcard[],
+      historique_revisions: this.db
+        .prepare('SELECT * FROM historique_revisions ORDER BY date ASC')
+        .all() as HistoriqueEntree[],
+      pieces_jointes: this.db.prepare('SELECT * FROM pieces_jointes ORDER BY id').all() as PieceJointe[],
+      notes: this.listerNotes(),
+      evenements: this.listerEvenements(),
+      profil: this.obtenirProfil()
+    }
+  }
+}
+
+/** Version du format d'export, pour qu'un futur import sache à quoi il a affaire. */
+export const VERSION_EXPORT = 1
+
+export interface ExportDonnees {
+  version: number
+  exporte_le: string
+  fiches: Fiche[]
+  flashcards: Flashcard[]
+  historique_revisions: HistoriqueEntree[]
+  pieces_jointes: PieceJointe[]
+  notes: Note[]
+  evenements: Evenement[]
+  profil: Profil
 }

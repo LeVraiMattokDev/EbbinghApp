@@ -22,6 +22,8 @@
   --couleur-danger: #dc2626;
   --couleur-danger-hover: #b91c1c;
   --couleur-danger-douce: #fdecec;
+  /* Texte posé sur un aplat plein de la couleur danger (bouton destructif). */
+  --couleur-sur-danger: #ffffff;
   --couleur-retard: #dc2626;
   --couleur-a-jour: #d97706;
   --couleur-a-venir: #16a34a;
@@ -72,6 +74,8 @@
     --couleur-danger: #f87171;
     --couleur-danger-hover: #ef4444;
     --couleur-danger-douce: #3a1a1a;
+    /* Rouge éclairci en sombre : le texte posé dessus doit être foncé, pas blanc. */
+    --couleur-sur-danger: #23100f;
     --couleur-retard: #f87171;
     --couleur-a-jour: #f59e0b;
     --couleur-a-venir: #4ade80;
@@ -113,6 +117,7 @@
   --couleur-danger: #f87171;
   --couleur-danger-hover: #ef4444;
   --couleur-danger-douce: #3a1a1a;
+  --couleur-sur-danger: #23100f;
   --couleur-retard: #f87171;
   --couleur-a-jour: #f59e0b;
   --couleur-a-venir: #4ade80;
@@ -267,7 +272,8 @@ h3 {
   margin-top: -1px;
 }
 
-.bouton-theme {
+.bouton-theme,
+.bouton-icone-navbar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -283,12 +289,14 @@ h3 {
     transform var(--transition);
 }
 
-.bouton-theme:hover {
+.bouton-theme:hover,
+.bouton-icone-navbar:hover {
   color: var(--couleur-primaire);
   border-color: var(--couleur-primaire-contour);
 }
 
-.bouton-theme:active {
+.bouton-theme:active,
+.bouton-icone-navbar:active {
   transform: scale(0.92);
 }
 
@@ -367,6 +375,10 @@ h3 {
 /* Boutons */
 
 .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   border: none;
   border-radius: var(--rayon-sm);
   padding: 9px 16px;
@@ -376,6 +388,10 @@ h3 {
   font-weight: 600;
   transition: background var(--transition), color var(--transition), box-shadow var(--transition),
     transform var(--transition);
+}
+
+.btn-icone {
+  flex-shrink: 0;
 }
 
 .btn:active:not(:disabled) {
@@ -425,6 +441,17 @@ h3 {
 .btn-danger:hover:not(:disabled) {
   background: var(--couleur-danger-douce);
   color: var(--couleur-danger);
+}
+
+/* Bouton de confirmation d'une action irréversible (modale de confirmation) :
+   plein, contrairement à .btn-danger qui reste discret dans les listes. */
+.btn-destructif {
+  background: var(--couleur-danger);
+  color: var(--couleur-sur-danger);
+}
+
+.btn-destructif:hover:not(:disabled) {
+  background: var(--couleur-danger-hover);
 }
 
 .btn-petit {
@@ -579,7 +606,23 @@ h3 {
   border-bottom: none;
 }
 
+.table-fiches-cellule-titre {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+/* Bouton dépouillé de son apparence : le titre reste du texte cliquable, mais
+   atteignable au clavier (ce n'était pas le cas quand c'était un <span>). */
 .table-fiches-titre {
+  border: none;
+  background: none;
+  padding: 0;
+  text-align: left;
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
   cursor: pointer;
   font-weight: 600;
   transition: color var(--transition);
@@ -587,6 +630,11 @@ h3 {
 
 .table-fiches-titre:hover {
   color: var(--couleur-primaire);
+}
+
+.table-fiches-sous-ligne {
+  font-size: 0.74rem;
+  color: var(--couleur-texte-tres-discret);
 }
 
 .table-fiches-discret {
@@ -795,6 +843,16 @@ h3 {
 
 .flashcard-item:last-of-type {
   border-bottom: none;
+}
+
+.flashcard-item-corps {
+  min-width: 0;
+}
+
+.flashcard-item-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
 }
 
 .flashcard-item-question {
@@ -1008,10 +1066,32 @@ h3 {
   border-radius: var(--rayon);
 }
 
+.btn-difficulte-libelle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .btn-difficulte-xp {
   font-size: 0.72rem;
   font-weight: 600;
   opacity: 0.75;
+}
+
+/* Raccourci clavier affiché à côté de l'action qu'il déclenche. */
+.touche {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  padding: 1px 5px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  opacity: 0.5;
+  font-family: inherit;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.5;
 }
 
 .btn-dur {
@@ -1590,6 +1670,18 @@ h3 {
 .carte-note-entete h3 {
   margin: 0;
   font-size: 1rem;
+  min-width: 0;
+}
+
+/* Titre-bouton : point d'entrée clavier de la carte (la carte entière reste cliquable). */
+.carte-note-titre {
+  border: none;
+  background: none;
+  padding: 0;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
 }
 
 .carte-note-entete .btn-danger {
@@ -1629,15 +1721,19 @@ h3 {
 }
 
 .badge-fiche {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   max-width: 60%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  padding: 2px 9px;
+  padding: 3px 10px 3px 8px;
+  border: none;
   border-radius: var(--rayon-pilule);
   background: var(--couleur-primaire-douce);
   color: var(--couleur-primaire);
+  font-family: inherit;
   font-size: 0.72rem;
   font-weight: 600;
   cursor: pointer;
@@ -1729,8 +1825,24 @@ h3 {
   background: var(--couleur-fond);
 }
 
+/* Une révision est un <button> (navigation au clavier) présenté comme une ligne de liste. */
 .agenda-item-revision {
+  width: 100%;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+  text-align: left;
   cursor: pointer;
+}
+
+.agenda-item-cartes {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 0.76rem;
+  color: var(--couleur-texte-tres-discret);
+  white-space: nowrap;
 }
 
 .agenda-item-icone {
@@ -2198,6 +2310,14 @@ span.agenda-item-titre {
 }
 
 .table-fiches-entete-triable {
+  border: none;
+  background: none;
+  padding: 0;
+  text-align: left;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
   cursor: pointer;
   user-select: none;
 }
@@ -2464,5 +2584,326 @@ span.agenda-item-titre {
 
   .calendrier-jour-titres {
     display: none;
+  }
+}
+
+/* Démarrage d'une session : ce qui est réellement dû, et le choix de réviser en avance */
+
+.revision-demarrage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--couleur-bordure);
+}
+
+.revision-demarrage-info {
+  flex: 1 1 260px;
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--couleur-texte-discret);
+}
+
+.etiquette-avance {
+  margin-left: 8px;
+  padding: 2px 9px;
+  border-radius: var(--rayon-pilule);
+  background: var(--couleur-accent-douce);
+  color: var(--couleur-a-jour);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.carte-revision:focus-visible {
+  border-color: var(--couleur-primaire);
+}
+
+/* Récapitulatif de fin de session : combien de cartes dans chaque niveau de difficulté.
+   Les trois couleurs sont celles des statuts, déjà associées à "dur/moyen/facile". */
+
+.recap-notes {
+  display: flex;
+  gap: 8px;
+}
+
+.recap-note {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 76px;
+  padding: 8px 12px;
+  border-radius: var(--rayon-sm);
+  background: var(--couleur-fond);
+}
+
+.recap-note-valeur {
+  font-size: 1.15rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.recap-note-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--couleur-texte-discret);
+}
+
+.recap-note-dur .recap-note-valeur {
+  color: var(--couleur-retard);
+}
+
+.recap-note-moyen .recap-note-valeur {
+  color: var(--couleur-a-jour);
+}
+
+.recap-note-facile .recap-note-valeur {
+  color: var(--couleur-a-venir);
+}
+
+.celebration-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.celebration-actions .btn-primaire {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+}
+
+/* Détail d'une fiche : édition et échéance carte par carte */
+
+.detail-fiche-entete-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.formulaire-edition-fiche {
+  max-width: none;
+}
+
+.compteur-dues {
+  margin-left: 8px;
+  padding: 2px 9px;
+  border-radius: var(--rayon-pilule);
+  background: var(--couleur-accent-douce);
+  color: var(--couleur-a-jour);
+  font-size: 0.68rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.flashcard-item-echeance {
+  margin: 4px 0 0;
+  font-size: 0.76rem;
+  color: var(--couleur-texte-tres-discret);
+}
+
+.flashcard-item-due {
+  color: var(--couleur-a-jour);
+  font-weight: 600;
+}
+
+.flashcard-item-edition {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.flashcard-item-edition input {
+  padding: 8px 11px;
+  border-radius: var(--rayon-sm);
+  border: 1px solid var(--couleur-bordure-forte);
+  background: var(--couleur-surface-douce);
+  color: var(--couleur-texte);
+  font-family: inherit;
+  font-size: 0.9rem;
+  min-width: 0;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+.flashcard-item-edition input:focus {
+  outline: none;
+  border-color: var(--couleur-primaire);
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+}
+
+/* Modale de confirmation (remplace window.confirm) */
+
+.modale-confirmation {
+  width: min(420px, 100%);
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.modale-confirmation-titre {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.modale-confirmation-message {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--couleur-texte-discret);
+}
+
+.modale-confirmation .formulaire-actions {
+  margin-top: 6px;
+}
+
+/* Emplacement des données locales (modale "Mes données") */
+
+.bloc-donnees {
+  padding: 12px 14px;
+  border: 1px solid var(--couleur-bordure);
+  border-radius: var(--rayon-sm);
+  background: var(--couleur-surface-douce);
+}
+
+.bloc-donnees-label {
+  margin: 0 0 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--couleur-texte-tres-discret);
+}
+
+.bloc-donnees-chemin {
+  margin: 0;
+  font-family: 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  font-size: 0.78rem;
+  word-break: break-all;
+  color: var(--couleur-texte);
+}
+
+.bloc-donnees-detail {
+  margin: 8px 0 0;
+  font-size: 0.78rem;
+  color: var(--couleur-texte-discret);
+}
+
+.bloc-donnees-detail code {
+  font-family: 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  font-size: 0.94em;
+}
+
+/* Échecs d'appels à la base locale (voir api.ts / BandeauErreur.tsx) */
+
+.pile-erreurs {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(480px, calc(100% - 32px));
+}
+
+.bandeau-erreur {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--couleur-danger);
+  border-radius: var(--rayon);
+  background: var(--couleur-danger-douce);
+  color: var(--couleur-danger);
+  box-shadow: var(--ombre-lg);
+  animation: apparition-douce 200ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.bandeau-erreur-corps {
+  flex: 1;
+  min-width: 0;
+}
+
+.bandeau-erreur-titre {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.bandeau-erreur-message {
+  margin: 2px 0 0;
+  font-size: 0.82rem;
+  color: var(--couleur-texte);
+  word-break: break-word;
+}
+
+.bandeau-erreur-operation {
+  margin: 4px 0 0;
+  font-family: 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  font-size: 0.7rem;
+  color: var(--couleur-texte-tres-discret);
+}
+
+.bandeau-erreur-fermer {
+  flex-shrink: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 0.85rem;
+  line-height: 1;
+  padding: 3px 5px;
+  border-radius: var(--rayon-sm);
+  cursor: pointer;
+}
+
+.bandeau-erreur-fermer:hover {
+  background: rgba(220, 38, 38, 0.14);
+}
+
+/* Fenêtres étroites : la fenêtre peut descendre à 760 px de large (voir main/window.ts) */
+
+@media (max-width: 860px) {
+  .detail-fiche-entete,
+  .entete-vue,
+  .vue-notes-entete,
+  .planning-entete {
+    flex-wrap: wrap;
+  }
+
+  .boutons-difficulte {
+    flex-wrap: wrap;
+  }
+
+  .boutons-difficulte .btn {
+    flex: 1 1 140px;
+    padding: 13px 16px;
+  }
+
+  .formulaire-flashcard,
+  .flashcard-item-edition {
+    grid-template-columns: 1fr;
+  }
+
+  .table-fiches-entete,
+  .table-fiches-ligne {
+    grid-template-columns: 1.6fr 1fr 1.4fr 2fr;
+  }
+
+  .table-fiches-entete span:nth-child(4),
+  .table-fiches-ligne .table-fiches-compteur {
+    display: none;
+  }
+
+  .carte-revision {
+    padding: 36px 20px;
   }
 }

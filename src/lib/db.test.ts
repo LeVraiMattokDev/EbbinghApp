@@ -221,6 +221,57 @@ describe('EbbinghDB', () => {
     expect(db.obtenirFiche(fiche.id)!.prochaine_revision).toBe(versDateISO(troisJoursPlusTard))
   })
 
+  it('compte les cartes totales et dues de chaque fiche', () => {
+    const fiche = db.creerFiche({ titre: 'A', cours: '', pages: '', resume: '' }, REF)
+    const c1 = db.ajouterFlashcard(fiche.id, 'Q1', 'R1', REF)
+    db.ajouterFlashcard(fiche.id, 'Q2', 'R2', REF)
+    db.ajouterFlashcard(fiche.id, 'Q3', 'R3', REF)
+    const sansCarte = db.creerFiche({ titre: 'B', cours: '', pages: '', resume: '' }, REF)
+
+    // c1 part à J+3 : elle n'est plus due aujourd'hui, les deux autres le restent.
+    db.enregistrerRevisionCarte(c1.id, 'facile', REF)
+
+    const toutes = db.listerFichesAvecStatut(REF)
+    const a = toutes.find((f) => f.id === fiche.id)!
+    expect(a.cartesTotal).toBe(3)
+    expect(a.cartesDues).toBe(2)
+
+    const b = toutes.find((f) => f.id === sansCarte.id)!
+    expect(b.cartesTotal).toBe(0)
+    expect(b.cartesDues).toBe(0)
+
+    // Même information sur la liste "aujourd'hui" (c'est elle qui alimente l'écran d'accueil).
+    const dues = db.listerFichesAujourdHui(REF)
+    expect(dues.find((f) => f.id === fiche.id)!.cartesDues).toBe(2)
+  })
+
+  it('exporterTout produit une copie complète et sérialisable de la base', () => {
+    const fiche = db.creerFiche({ titre: 'A', cours: 'Physique', pages: '', resume: 'Résumé' }, REF)
+    const carte = db.ajouterFlashcard(fiche.id, 'Q1', 'R1', REF)
+    db.enregistrerRevisionCarte(carte.id, 'moyen', REF)
+    db.creerNote({ fiche_id: fiche.id, titre: 'Idée', contenu: 'À creuser' }, REF)
+    db.creerEvenement({
+      fiche_id: null,
+      titre: 'Examen',
+      description: '',
+      date_debut: '2026-02-01',
+      date_fin: null,
+      toute_la_journee: true
+    })
+
+    const donnees = db.exporterTout(REF)
+    expect(donnees.version).toBe(1)
+    expect(donnees.exporte_le).toBe(REF.toISOString())
+    expect(donnees.fiches).toHaveLength(1)
+    expect(donnees.flashcards).toHaveLength(1)
+    expect(donnees.historique_revisions).toHaveLength(1)
+    expect(donnees.notes).toHaveLength(1)
+    expect(donnees.evenements).toHaveLength(1)
+    expect(donnees.profil.xp).toBeGreaterThan(0)
+    // Doit pouvoir être écrit tel quel dans un fichier JSON.
+    expect(() => JSON.stringify(donnees)).not.toThrow()
+  })
+
   it('gère les événements du planning', () => {
     const evt = db.creerEvenement({
       fiche_id: null,

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import type { FicheAvecStatut, Note, NouvelleNote } from '@lib/db'
+import { useFermetureEchap } from '../useModale'
 
 interface Props {
   note?: Note
@@ -14,6 +15,7 @@ export default function NoteEditorModal({ note, fiches, onFermer, onEnregistrer 
   const [ficheId, setFicheId] = useState<string>(note?.fiche_id != null ? String(note.fiche_id) : '')
   const [enCours, setEnCours] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
+  useFermetureEchap(onFermer)
 
   async function soumettre(e: FormEvent): Promise<void> {
     e.preventDefault()
@@ -29,6 +31,8 @@ export default function NoteEditorModal({ note, fiches, onFermer, onEnregistrer 
         contenu,
         fiche_id: ficheId ? Number(ficheId) : null
       })
+    } catch {
+      setErreur("La note n'a pas pu être enregistrée. Réessaie dans un instant.")
     } finally {
       setEnCours(false)
     }
@@ -38,6 +42,9 @@ export default function NoteEditorModal({ note, fiches, onFermer, onEnregistrer 
     <div className="modale-overlay" onClick={onFermer}>
       <form
         className="modale-contenu formulaire"
+        role="dialog"
+        aria-modal="true"
+        aria-label={note ? 'Modifier la note' : 'Nouvelle note'}
         onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => void soumettre(e)}
       >

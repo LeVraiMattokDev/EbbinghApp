@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PieceJointe } from '@lib/db'
 import { api } from '../api'
+import { useConfirmer } from './Confirmation'
 
 interface Props {
   ficheId: number
@@ -16,6 +17,7 @@ export default function AttachmentsSection({ ficheId }: Props): JSX.Element {
   const [pieces, setPieces] = useState<PieceJointe[] | null>(null)
   const [enCours, setEnCours] = useState(false)
   const ficheIdActuelRef = useRef(ficheId)
+  const confirmer = useConfirmer()
 
   async function recharger(): Promise<void> {
     const idAuMoment = ficheId
@@ -29,7 +31,7 @@ export default function AttachmentsSection({ ficheId }: Props): JSX.Element {
   useEffect(() => {
     ficheIdActuelRef.current = ficheId
     setPieces(null)
-    void recharger()
+    void recharger().catch(() => setPieces([]))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ficheId])
 
@@ -48,7 +50,13 @@ export default function AttachmentsSection({ ficheId }: Props): JSX.Element {
   }
 
   async function supprimer(id: number, nom: string): Promise<void> {
-    if (!confirm(`Supprimer la pièce jointe "${nom}" ?`)) return
+    const confirme = await confirmer({
+      titre: `Supprimer la pièce jointe « ${nom} » ?`,
+      message: "Le fichier copié dans le dossier de données de l'app sera effacé. L'original sur ton disque n'est pas touché.",
+      libelleConfirmer: 'Supprimer',
+      destructif: true
+    })
+    if (!confirme) return
     await api.attachments.delete(id)
     await recharger()
   }
@@ -74,12 +82,17 @@ export default function AttachmentsSection({ ficheId }: Props): JSX.Element {
             <p className="attachment-item-taille">{formaterTaille(piece.taille_octets)}</p>
           </div>
           <div className="attachment-item-actions">
-            <button className="btn btn-discret btn-petit" onClick={() => void ouvrir(piece.id)}>
+            <button
+              className="btn btn-discret btn-petit"
+              onClick={() => void ouvrir(piece.id)}
+              aria-label={`Ouvrir ${piece.nom_original}`}
+            >
               Ouvrir
             </button>
             <button
               className="btn btn-danger btn-petit"
               onClick={() => void supprimer(piece.id, piece.nom_original)}
+              aria-label={`Supprimer ${piece.nom_original}`}
             >
               Supprimer
             </button>

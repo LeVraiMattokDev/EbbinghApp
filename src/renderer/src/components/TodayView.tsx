@@ -15,9 +15,16 @@ export default function TodayView({ refreshKey, onReviser }: Props): JSX.Element
 
   useEffect(() => {
     let annule = false
-    api.fiches.listToday().then((res) => {
-      if (!annule) setFiches(res)
-    })
+    api.fiches
+      .listToday()
+      .then((res) => {
+        if (!annule) setFiches(res)
+      })
+      .catch(() => {
+        // Erreur déjà signalée par le bandeau global : afficher une liste vide plutôt
+        // qu'un "Chargement…" perpétuel.
+        if (!annule) setFiches([])
+      })
     return () => {
       annule = true
     }
@@ -47,6 +54,7 @@ export default function TodayView({ refreshKey, onReviser }: Props): JSX.Element
   }
 
   const enRetard = fiches.filter((f) => f.statut === 'en_retard').length
+  const cartesDues = fiches.reduce((somme, f) => somme + f.cartesDues, 0)
 
   return (
     <div className="vue">
@@ -55,6 +63,12 @@ export default function TodayView({ refreshKey, onReviser }: Props): JSX.Element
           <h1 className="entete-vue-titre">Aujourd'hui</h1>
           <p className="entete-vue-sous-titre">
             {fiches.length} fiche{fiches.length > 1 ? 's' : ''} à réviser
+            {cartesDues > 0 && (
+              <>
+                {' · '}
+                {cartesDues} carte{cartesDues > 1 ? 's' : ''} due{cartesDues > 1 ? 's' : ''}
+              </>
+            )}
             {enRetard > 0 && (
               <>
                 {' '}
@@ -73,6 +87,7 @@ export default function TodayView({ refreshKey, onReviser }: Props): JSX.Element
             value={recherche}
             onChange={(e) => setRecherche(e.target.value)}
             placeholder="Rechercher par titre ou matière…"
+            aria-label="Rechercher parmi les fiches dues"
           />
         </div>
       )}
@@ -93,11 +108,22 @@ export default function TodayView({ refreshKey, onReviser }: Props): JSX.Element
                 <span className="puce-meta">{fiche.cours || 'Sans matière'}</span>
                 {fiche.pages && <span className="puce-meta">p. {fiche.pages}</span>}
                 <span className="puce-meta">
+                  {fiche.cartesTotal === 0
+                    ? 'Résumé seul'
+                    : `${fiche.cartesDues} carte${fiche.cartesDues > 1 ? 's' : ''} due${
+                        fiche.cartesDues > 1 ? 's' : ''
+                      } sur ${fiche.cartesTotal}`}
+                </span>
+                <span className="puce-meta">
                   {fiche.nb_revisions} révision{fiche.nb_revisions > 1 ? 's' : ''}
                 </span>
               </p>
               <div className="carte-fiche-actions">
-                <button className="btn btn-primaire" onClick={() => onReviser(fiche.id)}>
+                <button
+                  className="btn btn-primaire"
+                  onClick={() => onReviser(fiche.id)}
+                  aria-label={`Réviser la fiche ${fiche.titre}`}
+                >
                   Réviser
                 </button>
               </div>

@@ -150,6 +150,10 @@ export default function CalendrierMensuel({
                 ]
                   .filter(Boolean)
                   .join(' ')}
+                aria-pressed={estSelectionne}
+                aria-label={`${formaterJourDetail(dateISO)}${
+                  total > 0 ? `, ${total} élément${total > 1 ? 's' : ''}` : ', rien de prévu'
+                }`}
                 onClick={() => setJourSelectionne(dateISO)}
               >
                 <span className="calendrier-jour-numero">{d.getDate()}</span>
@@ -183,14 +187,23 @@ export default function CalendrierMensuel({
         )}
         <div className="agenda-jour-liste">
           {jourDetail.revisions.map((f) => (
-            <div
+            <button
+              type="button"
               className="agenda-item agenda-item-revision"
               key={`fiche-${f.id}`}
               onClick={() => onOuvrirFiche(f.id)}
+              aria-label={`Ouvrir la fiche ${f.titre}`}
             >
               <StatusBadge statut={f.statut} joursAvantRevision={f.joursAvantRevision} />
               <span className="agenda-item-titre">{f.titre}</span>
-            </div>
+              {f.cartesTotal > 0 && (
+                <span className="agenda-item-cartes">
+                  {f.cartesDues > 0
+                    ? `${f.cartesDues} carte${f.cartesDues > 1 ? 's' : ''} due${f.cartesDues > 1 ? 's' : ''}`
+                    : `${f.cartesTotal} carte${f.cartesTotal > 1 ? 's' : ''}`}
+                </span>
+              )}
+            </button>
           ))}
           {jourDetail.evenements.map((ev) => {
             const ficheLiee = ev.fiche_id !== null ? ficheParId.get(ev.fiche_id) : undefined

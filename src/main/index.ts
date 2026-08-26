@@ -1,4 +1,4 @@
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, dialog } from 'electron'
 import { createMainWindow, getMainWindow } from './window'
 import { createTray, destroyTray } from './tray'
 import { registerIpcHandlers } from './ipcHandlers'
@@ -24,7 +24,18 @@ if (!obtenuVerrouUnique) {
     }
   })
 
-  app.whenReady().then(() => {
+  // Sans ce handler, une erreur ici (ex: base SQLite corrompue ou module natif
+  // mal compilé) reste une promesse rejetée non gérée : la fenêtre n'est jamais
+  // créée, sans aucun message, et l'app tourne indéfiniment invisible.
+  app.whenReady().then(demarrer).catch((erreur) => {
+    dialog.showErrorBox(
+      "EbbinghApp n'a pas pu démarrer",
+      `Une erreur a empêché le lancement de l'application :\n\n${erreur instanceof Error ? erreur.stack ?? erreur.message : String(erreur)}`
+    )
+    app.quit()
+  })
+
+  function demarrer(): void {
     app.setAppUserModelId(APP_USER_MODEL_ID)
 
     registerIpcHandlers()
@@ -52,7 +63,7 @@ if (!obtenuVerrouUnique) {
       if (BrowserWindow.getAllWindows().length === 0) createMainWindow()
       else getMainWindow()?.show()
     })
-  })
+  }
 
   // Intentionnellement no-op : la fenêtre est cachée (pas fermée) par le handler 'close'
   // ci-dessus, le process doit rester actif pour le tray + les notifications périodiques.

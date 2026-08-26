@@ -42,8 +42,9 @@ Quatre onglets dans la barre du haut :
 | **Notes** | Des notes libres, liées ou non à une fiche |
 | **Planning** | Un agenda (ou un calendrier mensuel) qui fusionne tes échéances de révision et tes propres événements |
 
-À droite : le bouton **+ Nouvelle fiche**, le bouton de thème (soleil/lune),
-et ton widget de progression (niveau, XP, série de jours).
+À droite : le bouton **+ Nouvelle fiche**, le bouton **Mes données** (dossier
+local et sauvegarde), le bouton de thème (soleil/lune), et ton widget de
+progression (niveau, XP, série de jours).
 
 ## Les fiches et les flashcards
 
@@ -70,25 +71,56 @@ fiche". Tu arrives directement sur la fiche pour y ajouter des flashcards.
 Ajouter" — répéter autant de fois que nécessaire. Il existe aussi un import
 en masse via une IA (voir plus bas).
 
+**Corriger après coup** : le bouton "Modifier la fiche" (en haut de la page
+d'une fiche) permet de reprendre le titre, la matière, les pages et le
+résumé ; chaque flashcard a son propre bouton "Modifier". Rien n'est perdu au
+passage : l'historique de révisions et le rythme de chaque carte sont
+conservés.
+
+Sous chaque flashcard, une ligne indique quand elle revient ("À réviser", ou
+"Revient dans 12 jours") et combien de fois elle a déjà été révisée.
+
 ## Réviser
 
 Clique sur "Réviser" (depuis "Aujourd'hui", "Toutes les fiches", ou la page
 d'une fiche) pour démarrer une session :
 
 1. **Le résumé** de la fiche s'affiche d'abord, pour se remettre le contexte
-   en tête.
-2. **Chaque flashcard**, une par une : la question apparaît, un clic révèle
+   en tête. En dessous, l'app indique combien de cartes sont à réviser
+   aujourd'hui, et le bouton "Commencer" porte ce nombre.
+2. **Chaque carte due**, une par une : la question apparaît, un clic révèle
    la réponse, puis trois boutons — **Dur / Moyen / Facile** — pour indiquer
    si tu la connaissais. La carte est immédiatement reprogrammée en
    conséquence (une carte "Facile" revient beaucoup plus tard qu'une carte
    "Dur"), et on enchaîne automatiquement sur la suivante.
-3. **Écran de fin** : XP gagné pendant la session, progression vers le
-   niveau suivant, série de jours consécutifs, succès éventuellement
-   débloqués, et la date de la prochaine révision.
+3. **Écran de fin** : XP gagné, combien de cartes ont été notées Dur / Moyen
+   / Facile, progression vers le niveau suivant, série de jours consécutifs,
+   succès éventuellement débloqués, date de la prochaine révision, et un
+   bouton pour enchaîner directement sur la fiche suivante s'il en reste à
+   réviser aujourd'hui.
 
 Si la fiche n'a aucune flashcard, l'étape 2 est remplacée par une seule
 question "Comment as-tu trouvé cette révision ?" portant sur le résumé
 entier.
+
+**Seules les cartes dues sont proposées.** C'est tout l'intérêt de la
+répétition espacée : une carte que tu as trouvée "Facile" hier ne revient pas
+aujourd'hui, même si tu révises à nouveau sa fiche. Si tu veux quand même
+retravailler toute la fiche (veille d'examen par exemple), le bouton "Revoir
+les N cartes" le permet, en sachant que les cartes revues verront leur
+prochaine échéance recalculée.
+
+### Raccourcis clavier
+
+Pendant une session, tout se fait sans la souris :
+
+| Touche | Effet |
+|---|---|
+| **Espace** (ou Entrée) | Révéler la réponse |
+| **1** | Noter la carte "Dur" |
+| **2** | Noter la carte "Moyen" |
+| **3** | Noter la carte "Facile" |
+| **Échap** | Quitter la session (les cartes déjà notées restent enregistrées) |
 
 ## Importer des flashcards générées par une IA
 
@@ -178,6 +210,19 @@ donnée ne quitte ta machine, il n'y a ni compte ni synchronisation en ligne.
 Les pièces jointes sont copiées dans un sous-dossier `attachments` à côté de
 ce fichier.
 
+Le bouton **"Mes données"** (icône de dossier, dans la barre du haut, à côté
+du bouton de thème) ouvre un panneau qui affiche le chemin exact de ce
+dossier et propose deux actions :
+
+- **Ouvrir le dossier** : l'explorateur Windows s'ouvre dessus.
+- **Exporter une sauvegarde** : écrit, à l'endroit de ton choix, un fichier
+  JSON lisible contenant tout le contenu de la base (fiches, flashcards et
+  leurs échéances, historique de révisions, notes, événements, progression).
+
+Comme il n'y a ni compte ni sauvegarde en ligne, tout repose sur ce dossier :
+exporter de temps en temps (ou copier le dossier entier, pièces jointes
+comprises) évite de tout perdre en cas de problème sur l'ordinateur.
+
 ## Questions fréquentes
 
 **Une fiche fraîchement créée apparaît tout de suite dans "Aujourd'hui",
@@ -193,7 +238,19 @@ fiches dues).
 **Je supprime une fiche ou une flashcard par erreur, y a-t-il une
 confirmation ?**
 Oui, une boîte de confirmation s'affiche avant toute suppression
-irréversible (fiche, flashcard, note, événement, pièce jointe).
+irréversible (fiche, flashcard, note, événement, pièce jointe), en précisant
+ce qui sera supprimé avec.
+
+**Ma fiche a 20 flashcards mais la révision ne m'en propose que 4 ?**
+C'est normal, et c'est le principe : seules les cartes dont l'échéance est
+arrivée sont proposées. Les 16 autres reviendront à leur propre date. Le
+bouton "Revoir les N cartes", sur l'écran de résumé, permet de forcer la
+révision de toutes.
+
+**Une action semble n'avoir aucun effet ?**
+Si l'enregistrement échoue (fichier de données verrouillé, disque plein…),
+un message rouge apparaît en bas de la fenêtre avec la raison. Sans message,
+c'est que l'opération a bien été enregistrée.
 
 **L'app plante au lancement avec une erreur `NODE_MODULE_VERSION` (en
 développement) ?**

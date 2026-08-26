@@ -2,6 +2,7 @@ import type { Profil } from '@lib/db'
 import Logo from './Logo'
 import ProgressionWidget from './ProgressionWidget'
 import ThemeToggle from './ThemeToggle'
+import { IconeDonnees } from './IconesUI'
 
 export type VueId = 'aujourdhui' | 'toutes' | 'creer' | 'notes' | 'planning'
 
@@ -9,6 +10,7 @@ interface Props {
   vueActive: VueId
   onNaviguer: (vue: VueId) => void
   profil: Profil | null
+  onOuvrirDonnees: () => void
 }
 
 const ONGLETS: { id: VueId; label: string }[] = [
@@ -18,7 +20,7 @@ const ONGLETS: { id: VueId; label: string }[] = [
   { id: 'planning', label: 'Planning' }
 ]
 
-export default function NavBar({ vueActive, onNaviguer, profil }: Props): JSX.Element {
+export default function NavBar({ vueActive, onNaviguer, profil, onOuvrirDonnees }: Props): JSX.Element {
   return (
     <nav className="navbar">
       <div className="navbar-titre">
@@ -33,6 +35,7 @@ export default function NavBar({ vueActive, onNaviguer, profil }: Props): JSX.El
           <button
             key={onglet.id}
             className={onglet.id === vueActive ? 'onglet onglet-actif' : 'onglet'}
+            aria-current={onglet.id === vueActive ? 'page' : undefined}
             onClick={() => onNaviguer(onglet.id)}
           >
             {onglet.label}
@@ -43,10 +46,20 @@ export default function NavBar({ vueActive, onNaviguer, profil }: Props): JSX.El
       <div className="navbar-actions">
         <button
           className={vueActive === 'creer' ? 'onglet onglet-creer onglet-creer-actif' : 'onglet onglet-creer'}
+          aria-current={vueActive === 'creer' ? 'page' : undefined}
           onClick={() => onNaviguer('creer')}
         >
           <span className="onglet-creer-signe">+</span>
           Nouvelle fiche
+        </button>
+        <button
+          type="button"
+          className="bouton-icone-navbar"
+          onClick={onOuvrirDonnees}
+          title="Mes données : dossier local et sauvegarde"
+          aria-label="Mes données"
+        >
+          <IconeDonnees />
         </button>
         <ThemeToggle />
         <ProgressionWidget profil={profil} />

@@ -161,7 +161,7 @@ export default function ProgressionWidget({ profil }: Props): JSX.Element | null
               <div className="objectif-texte">
                 <p className="objectif-titre">Prochain succès : {suivant.libelle}</p>
                 <p className="objectif-detail">
-                  {suivant.description} — {Math.min(suivant.valeurActuelle, suivant.seuil)} / {suivant.seuil}
+                  {suivant.description} · {Math.min(suivant.valeurActuelle, suivant.seuil)} / {suivant.seuil}
                 </p>
               </div>
             </div>
@@ -174,7 +174,7 @@ export default function ProgressionWidget({ profil }: Props): JSX.Element | null
                 <div
                   key={badge.id}
                   className={badge.obtenu ? 'badge-succes badge-succes-obtenu' : 'badge-succes'}
-                  title={`${badge.libelle} — ${badge.description}`}
+                  title={`${badge.libelle} : ${badge.description}`}
                 >
                   <span className="badge-succes-icone">
                     <IconeBadge id={badge.icone} />

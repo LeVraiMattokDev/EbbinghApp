@@ -47,8 +47,24 @@ export const IPC = {
   evenementsCreate: 'evenements:create',
   evenementsUpdate: 'evenements:update',
   evenementsDelete: 'evenements:delete',
-  profilGet: 'profil:get'
+  profilGet: 'profil:get',
+  donneesEmplacement: 'donnees:emplacement',
+  donneesOuvrirDossier: 'donnees:ouvrir-dossier',
+  donneesExporter: 'donnees:exporter'
 } as const
+
+/** Résultat d'un export : `annule` quand l'utilisateur ferme le sélecteur de fichier. */
+export interface ResultatExport {
+  annule: boolean
+  chemin?: string
+  nbFiches?: number
+  nbCartes?: number
+}
+
+export interface EmplacementDonnees {
+  dossier: string
+  fichierDb: string
+}
 
 /** API exposée au renderer via le preload (window.api). */
 export interface EbbinghApi {
@@ -99,5 +115,13 @@ export interface EbbinghApi {
   }
   profil: {
     get(): Promise<Profil>
+  }
+  /** Sauvegarde locale : l'app n'ayant ni compte ni synchronisation, l'utilisateur doit pouvoir récupérer ses données. */
+  donnees: {
+    emplacement(): Promise<EmplacementDonnees>
+    /** Ouvre le dossier de données dans l'explorateur de fichiers du système. */
+    ouvrirDossier(): Promise<void>
+    /** Propose un sélecteur "Enregistrer sous" et écrit un export JSON de toute la base. */
+    exporter(): Promise<ResultatExport>
   }
 }

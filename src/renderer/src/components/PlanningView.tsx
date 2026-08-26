@@ -6,6 +6,8 @@ import StatusBadge from './StatusBadge'
 import EvenementModal from './EvenementModal'
 import CalendrierMensuel from './CalendrierMensuel'
 import IconeEvenement from './IconeEvenement'
+import { useConfirmer } from './Confirmation'
+import { IconeRienDePrevu } from './IconesEtatVide'
 
 interface Props {
   refreshKey: number
@@ -37,11 +39,19 @@ export default function PlanningView({ refreshKey, onOuvrirFiche }: Props): JSX.
   const [evenementEnEdition, setEvenementEnEdition] = useState<Evenement | null>(null)
   const [dateCreationParDefaut, setDateCreationParDefaut] = useState<string | undefined>(undefined)
   const [vue, setVue] = useState<VuePlanning>('agenda')
+  const confirmer = useConfirmer()
 
   async function recharger(): Promise<void> {
-    const [f, e] = await Promise.all([api.fiches.list(), api.evenements.list()])
-    setFiches(f)
-    setEvenements(e)
+    try {
+      const [f, e] = await Promise.all([api.fiches.list(), api.evenements.list()])
+      setFiches(f)
+      setEvenements(e)
+    } catch {
+      // Erreur signalée par le bandeau global : afficher un planning vide plutôt qu'un
+      // "Chargement…" définitif.
+      setFiches((precedent) => precedent ?? [])
+      setEvenements((precedent) => precedent ?? [])
+    }
   }
 
   useEffect(() => {
@@ -104,7 +114,13 @@ export default function PlanningView({ refreshKey, onOuvrirFiche }: Props): JSX.
   }
 
   async function supprimer(ev: Evenement): Promise<void> {
-    if (!confirm(`Supprimer l'événement "${ev.titre}" ?`)) return
+    const confirme = await confirmer({
+      titre: `Supprimer l'événement « ${ev.titre} » ?`,
+      message: 'Il disparaîtra de ton planning. Les fiches et révisions ne sont pas affectées.',
+      libelleConfirmer: 'Supprimer',
+      destructif: true
+    })
+    if (!confirme) return
     await api.evenements.delete(ev.id)
     await recharger()
   }
@@ -125,14 +141,23 @@ export default function PlanningView({ refreshKey, onOuvrirFiche }: Props): JSX.
         )}
         <div className="agenda-jour-liste">
           {j.revisions.map((f) => (
-            <div
+            <button
+              type="button"
               className="agenda-item agenda-item-revision"
               key={`fiche-${f.id}`}
               onClick={() => onOuvrirFiche(f.id)}
+              aria-label={`Ouvrir la fiche ${f.titre}`}
             >
               <StatusBadge statut={f.statut} joursAvantRevision={f.joursAvantRevision} />
               <span className="agenda-item-titre">{f.titre}</span>
-            </div>
+              {f.cartesTotal > 0 && (
+                <span className="agenda-item-cartes">
+                  {f.cartesDues > 0
+                    ? `${f.cartesDues} carte${f.cartesDues > 1 ? 's' : ''} due${f.cartesDues > 1 ? 's' : ''}`
+                    : `${f.cartesTotal} carte${f.cartesTotal > 1 ? 's' : ''}`}
+                </span>
+              )}
+            </button>
           ))}
           {j.evenements.map((ev) => {
             const ficheLiee = ev.fiche_id !== null ? ficheParId.get(ev.fiche_id) : undefined
@@ -200,6 +225,7 @@ export default function PlanningView({ refreshKey, onOuvrirFiche }: Props): JSX.
 
       {totalElements === 0 && vue === 'agenda' ? (
         <div className="etat-vide">
+          <IconeRienDePrevu className="etat-vide-illustration" />
           <p>Rien de prévu pour l'instant.</p>
           <p className="etat-vide-sous-texte">Ajoute un événement, ou crée des fiches à réviser.</p>
         </div>

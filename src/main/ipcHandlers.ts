@@ -1,6 +1,8 @@
-import { dialog, ipcMain, shell } from 'electron'
-import { IPC } from '@lib/ipcContract'
-import type { Difficulte } from '@lib/spacedRepetition'
+import { app, dialog, ipcMain, shell } from 'electron'
+import { join } from 'path'
+import { writeFileSync } from 'fs'
+import { IPC, type EmplacementDonnees, type ResultatExport } from '@lib/ipcContract'
+import { versDateISO, type Difficulte } from '@lib/spacedRepetition'
 import type { NouvelEvenement, NouvelleFiche, NouvelleNote } from '@lib/db'
 import { getDb } from './database'
 import { cheminPieceJointeStockee, copierFichierVersStockage, supprimerFichierStocke } from './attachments'
@@ -85,4 +87,33 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC.evenementsDelete, (_event, id: number) => db.supprimerEvenement(id))
 
   ipcMain.handle(IPC.profilGet, () => db.obtenirProfil())
+
+  ipcMain.handle(IPC.donneesEmplacement, (): EmplacementDonnees => {
+    const dossier = app.getPath('userData')
+    return { dossier, fichierDb: join(dossier, 'ebbinghapp.db') }
+  })
+
+  ipcMain.handle(IPC.donneesOuvrirDossier, async () => {
+    await shell.openPath(app.getPath('userData'))
+  })
+
+  ipcMain.handle(IPC.donneesExporter, async (): Promise<ResultatExport> => {
+    const win = getMainWindow()
+    const options: Electron.SaveDialogOptions = {
+      title: 'Exporter mes données',
+      defaultPath: `ebbinghapp-sauvegarde-${versDateISO(new Date())}.json`,
+      filters: [{ name: 'Sauvegarde JSON', extensions: ['json'] }]
+    }
+    const resultat = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
+    if (resultat.canceled || !resultat.filePath) return { annule: true }
+
+    const donnees = db.exporterTout()
+    writeFileSync(resultat.filePath, JSON.stringify(donnees, null, 2), 'utf-8')
+    return {
+      annule: false,
+      chemin: resultat.filePath,
+      nbFiches: donnees.fiches.length,
+      nbCartes: donnees.flashcards.length
+    }
+  })
 }

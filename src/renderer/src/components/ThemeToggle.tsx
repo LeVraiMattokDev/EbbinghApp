@@ -18,7 +18,7 @@ export default function ThemeToggle(): JSX.Element {
       type="button"
       className="bouton-theme"
       onClick={basculer}
-      title={`Thème : ${LIBELLES[theme]} — cliquer pour changer`}
+      title={`Thème : ${LIBELLES[theme]}. Cliquer pour changer.`}
       aria-label={`Changer de thème (actuel : ${LIBELLES[theme]})`}
     >
       {theme === 'system' && (

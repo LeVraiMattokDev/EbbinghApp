@@ -3,9 +3,10 @@ import { api } from '../api'
 
 interface Props {
   onCreee: (ficheId: number) => void
+  onAnnuler: () => void
 }
 
-export default function CreateFicheView({ onCreee }: Props): JSX.Element {
+export default function CreateFicheView({ onCreee, onAnnuler }: Props): JSX.Element {
   const [titre, setTitre] = useState('')
   const [cours, setCours] = useState('')
   const [pages, setPages] = useState('')
@@ -39,6 +40,10 @@ export default function CreateFicheView({ onCreee }: Props): JSX.Element {
     try {
       const fiche = await api.fiches.create({ titre: titre.trim(), cours: cours.trim(), pages: pages.trim(), resume })
       onCreee(fiche.id)
+    } catch {
+      // Le détail technique est affiché par le bandeau d'erreur global ; ici on garde
+      // le formulaire rempli et on explique que rien n'a été créé.
+      setErreur("La fiche n'a pas pu être créée. Réessaie dans un instant.")
     } finally {
       setEnCours(false)
     }
@@ -91,6 +96,9 @@ export default function CreateFicheView({ onCreee }: Props): JSX.Element {
       {erreur && <p className="message-erreur">{erreur}</p>}
 
       <div className="formulaire-actions">
+        <button className="btn btn-discret" type="button" onClick={onAnnuler}>
+          Annuler
+        </button>
         <button className="btn btn-primaire" type="submit" disabled={enCours}>
           {enCours ? 'Création…' : 'Créer la fiche'}
         </button>
